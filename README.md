@@ -53,7 +53,7 @@
 <br>
 
 <p align="center">
-  <img src="./svg/contribution-city.svg" width="744" alt="Contribution city: a 3D skyline with one building per day of the last year, taller and brighter for busier days. 3,427 contributions over 295 active days, busiest day November 18 with 199.">
+  <img src="./svg/contribution-city.svg" width="744" alt="Contribution city: a 3D skyline with one building per day of the last year, taller and brighter for busier days. 3,468 contributions over 296 active days, busiest day November 18 with 199.">
 </p>
 
 <!-- Biểu đồ hoạt động -->
