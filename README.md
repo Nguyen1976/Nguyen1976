@@ -46,7 +46,7 @@
 <!-- Thống kê ngôn ngữ -->
 <!-- ![Top Langs](https://github-readme-stats.vercel.app/api/top-langs/?username=Nguyen1976&layout=compact&theme=dark) -->
 <p align="center">
-  <img src="./svg/github-stats.svg" width="744" alt="GitHub stats for Nguyễn Hà Nguyên: 5,346 contributions, 3,149 commits, 217 pull requests, 9 issues, 186 stars. Current streak 3 days, longest streak 71 days.">
+  <img src="./svg/github-stats.svg" width="744" alt="GitHub stats for Nguyễn Hà Nguyên: 5,346 contributions, 3,149 commits, 350 pull requests, 10 issues, 187 stars. Current streak 3 days, longest streak 71 days.">
 </p>
 
 <br>
