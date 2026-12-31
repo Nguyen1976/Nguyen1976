@@ -1,4 +1,4 @@
-name: Update contribution city
+name: Update profile cards
 
 on:
   schedule:
@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:                    # re-render right away when the generator itself changes
       - "tools/city/*.py"
+      - "tools/stats/*.py"
       - ".github/workflows/update-city.yml"
 
 permissions:
@@ -37,14 +38,23 @@ jobs:
       - name: Render city
         run: python tools/city/render.py
 
+      - name: Fetch stats
+        env:
+          PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/stats/fetch.py
+
+      - name: Render stats
+        run: python tools/stats/render.py
+
       - name: Commit changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add tools/city/data svg/contribution-city.svg README.md
+          git add tools/city/data tools/stats/data svg/contribution-city.svg svg/github-stats.svg README.md
           if git diff --cached --quiet; then
             echo "Nothing changed."
           else
-            git commit -m "Refresh contribution city"
+            git commit -m "Refresh profile cards"
             git push
           fi
