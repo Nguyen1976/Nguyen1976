@@ -25,7 +25,7 @@
   <a href="mailto:Nguyen2202794@gmail.com" target="_top">
     <img src="https://img.icons8.com/?size=100&id=P7UIlhbpWzZm&format=png&color=000000" alt="Email" width="70" />
   </a>
-  <a href="" target="_top">
+  <a href="https://www.linkedin.com/in/nguyen-nguyen-79a118324/" target="_top">
     <img src="https://img.icons8.com/?size=100&id=xuvGCOXi8Wyg&format=png&color=000000" alt="LinkedIn" width="70" />
   </a>
   <a href="https://phenikaa-uni.edu.vn/vi" target="_top">
