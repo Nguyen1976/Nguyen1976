@@ -18,9 +18,9 @@
 
 <!-- Thống kê ngôn ngữ -->
 <!-- ![Top Langs](https://github-readme-stats.vercel.app/api/top-langs/?username=Nguyen1976&layout=compact&theme=dark) -->
-<img src="./svg/github-stats.svg" width="100%" alt="GitHub stats for Nguyễn Hà Nguyên: 5,347 contributions, 3,150 commits, 350 pull requests, 10 issues, 187 stars. Current streak 3 days, longest streak 71 days.">
+<img src="./svg/github-stats.svg" width="100%" alt="GitHub stats for Nguyễn Hà Nguyên: 5,350 contributions, 3,151 commits, 351 pull requests, 10 issues, 187 stars. Current streak 3 days, longest streak 71 days.">
 
-<img src="./svg/contribution-city.svg" width="100%" alt="Contribution city: a pixel-art skyline with one building per day of the last year, taller and brighter for busier days. 3,516 contributions over 289 active days, busiest day November 18 with 199.">
+<img src="./svg/contribution-city.svg" width="100%" alt="Contribution city: a pixel-art skyline with one building per day of the last year, taller and brighter for busier days. 3,519 contributions over 289 active days, busiest day November 18 with 199.">
 
 <!-- Biểu đồ hoạt động -->
 <!--![Nguyen1976's github activity graph](https://github-readme-activity-graph.vercel.app/graph?username=Nguyen1976&theme=react-dark)-->
