@@ -12,7 +12,8 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from city.render import ROOT, _rng, mix  # noqa: E402
+from pixel import *  # noqa: E402,F403
+from pixel import _rng  # noqa: E402
 
 OUT = ROOT / "svg" / "commit-run.svg"
 W, H = 320, 120
@@ -22,153 +23,8 @@ STEP = .42                                 # seconds to cross one column
 INTRO = 1.8                                # pause on the title before running
 START, END = 5, 11                         # flat columns before and after the level
 LEVELS = ["#4a6fd1", "#5f8df0", "#7dcfff", "#9ece6a", "#e0af68", "#ff7eb6"]
-INK, WHITE = "#16161e", "#f4f5ff"
 TECH = [("REACT", "#61dafb"), ("NESTJS", "#ff4d6d"), ("NODE", "#8cc84b"),
         ("TYPESCRIPT", "#5aa2f0"), ("NEXTJS", "#ffffff"), ("REDUX", "#b48cf2")]
-
-# ─────────────────────────────── pixel art ────────────────────────────
-GLYPHS = {k: v.split("/") for k, v in {
-    "A": ".#./#.#/###/#.#/#.#", "B": "##./#.#/##./#.#/##.", "C": ".##/#../#../#../.##", "D": "##./#.#/#.#/#.#/##.",
-    "E": "###/#../##./#../###", "F": "###/#../##./#../#..", "G": ".###/#.../#.##/#..#/.###", "H": "#.#/#.#/###/#.#/#.#",
-    "I": "###/.#./.#./.#./###", "J": "..#/..#/..#/#.#/.#.", "K": "#.#/#.#/##./#.#/#.#", "L": "#../#../#../#../###",
-    "M": "#...#/##.##/#.#.#/#...#/#...#", "N": "#..#/##.#/#.##/#..#/#..#", "O": ".#./#.#/#.#/#.#/.#.", "P": "##./#.#/##./#../#..",
-    "Q": ".#./#.#/#.#/##./.##", "R": "##./#.#/##./#.#/#.#", "S": ".##/#../.#./..#/##.", "T": "###/.#./.#./.#./.#.",
-    "U": "#.#/#.#/#.#/#.#/###", "V": "#.#/#.#/#.#/#.#/.#.", "W": "#...#/#...#/#.#.#/##.##/#...#", "X": "#.#/#.#/.#./#.#/#.#",
-    "Y": "#.#/#.#/.#./.#./.#.", "Z": "###/..#/.#./#../###", "0": "###/#.#/#.#/#.#/###", "1": ".#./##./.#./.#./###",
-    "2": "###/..#/###/#../###", "3": "###/..#/.##/..#/###", "4": "#.#/#.#/###/..#/..#", "5": "###/#../###/..#/###",
-    "6": "###/#../###/#.#/###", "7": "###/..#/..#/.#./.#.", "8": "###/#.#/###/#.#/###", "9": "###/#.#/###/..#/###",
-    "!": "#/#/#/./#", "?": "##./..#/.#./.../.#.", "+": ".../.#./###/.#./...", " ": "../../../../..",
-}.items()}
-
-HEAD = ["....HHHH....",
-        "..CCCCCCHH..",
-        "..HHHHHHHH..",
-        ".HHHHSSSS...",
-        ".CCHSSESES..",
-        ".CCHSSESES..",
-        "..HSSSSSSS..",
-        "...SSSSSS..."]
-HERO = {
-    "run1": HEAD + [".OOPPPPP....", ".OOPPQPPP...", ".OOPPQPPSS..", ".OOPPPPP....", "...PPPPP....",
-                    "...BBBBBB...", "..BBB..BBB..", ".WWW....WW.."],
-    "run2": HEAD + [".OOPPPPP....", ".OOPPQPP....", ".OOPPSSP....", ".OOPPPPP....", "...PPPPP....",
-                    "....BBBB....", "....BBB.....", "....WWWW...."],
-    "jump": HEAD + [".OOPPPPP.SS.", ".OOPPPPPPP..", ".OOPPPPP....", ".OOPPPPP....", "...PPPPP....",
-                    "...BBBBBBB..", "..BBB..BWW..", ".WWW........"],
-}
-HERO_COLORS = {"H": "#6b4470", "C": "#7dcfff", "S": "#ffd2a6", "E": INK, "P": "#bb9af7", "Q": "#8a63d2",
-               "O": "#ff9e64", "B": "#4a6fd1", "W": WHITE}
-BUG = [".R.....R.", "..R...R..", "..RRRRR..", ".RWERWER.", "RRRRRRRRR", ".R.R.R.R."]
-BUG_FLAT = ["RRRRRRRRR", ".RRRRRRR."]
-BUG_COLORS = {"R": "#f7768e", "W": WHITE, "E": INK}
-COIN = [".YYY.", "YYLYY", "YLYYY", "YYYYY", ".YYY."]
-COIN_COLORS = {"Y": "#ffc857", "L": "#fff3c4"}
-BLOCK = ["YYYYYYYYYYYY", "YLLLLLLLLLLD", "YLYYYYYYYYYD", "YLYYIIIIYYYD", "YLYYYYYIYYYD", "YLYYYYIIYYYD",
-         "YLYYYYIYYYYD", "YLYYYYYYYYYD", "YLYYYYIYYYYD", "YLYYYYYYYYYD", "YDDDDDDDDDDD"]
-BLOCK_COLORS = {"Y": "#ffb454", "L": "#ffd68a", "D": "#c9772e", "I": INK}
-USED_COLORS = {"Y": "#6f5a63", "L": "#85707a", "D": "#4d3d47", "I": "#6f5a63"}
-CLOUD = ["......WWWWW.........", "...WWWWWWWWWW.......", ".WWWWWWWWWWWWWWWW...", "WWWWWWWWWWWWWWWWWWWW", ".LLLLLLLLLLLLLLLLLL."]
-CLOUD_COLORS = {"W": WHITE, "L": "#b9c3ea"}
-
-
-def rects(cells):
-    """One path for a set of (x, y) pixels, merged into horizontal runs."""
-    out, cells = [], set(cells)
-    for x, y in sorted(cells, key=lambda c: (c[1], c[0])):
-        if (x - 1, y) in cells:
-            continue
-        n = 1
-        while (x + n, y) in cells:
-            n += 1
-        out.append(f"M{x} {y}h{n}v1h-{n}z")
-    return "".join(out)
-
-
-def sprite(rows, colors, outline=True):
-    by = {}
-    for y, row in enumerate(rows):
-        for x, c in enumerate(row):
-            if c != ".":
-                by.setdefault(c, []).append((x, y))
-    solid = {p for ps in by.values() for p in ps}
-    edge = {(x + dx, y + dy) for x, y in solid for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))} - solid
-    return ((f'<path fill="{INK}" d="{rects(edge)}"/>' if outline else "")
-            + "".join(f'<path fill="{colors[c]}" d="{rects(ps)}"/>' for c, ps in by.items()))
-
-
-def text_cells(s):
-    cells, x = [], 0
-    for ch in s.upper():
-        g = GLYPHS[ch]
-        cells += [(x + i, y) for y, row in enumerate(g) for i, c in enumerate(row) if c == "#"]
-        x += len(g[0]) + 1
-    return cells, x - 1
-
-
-def text(s, x, y, color=WHITE, scale=1, anchor="start", shadow=INK):
-    cells, w = text_cells(s)
-    x -= {"start": 0, "middle": w * scale / 2, "end": w * scale}[anchor]
-    d = rects(cells)
-    under = f'<path fill="{shadow}" d="{d}" transform="translate(1 1)"/>' if shadow else ""
-    return f'<g transform="translate({round(x)} {y}) scale({scale})">{under}<path fill="{color}" d="{d}"/></g>'
-
-
-def tag(s, color, ink=INK):
-    """A small outlined label, centred on x = 0."""
-    w = text_cells(s)[1]
-    x = round(-w / 2)
-    return (f'<rect x="{x - 4}" y="-1" width="{w + 8}" height="11" fill="{INK}"/>'
-            f'<rect x="{x - 3}" y="0" width="{w + 6}" height="9" fill="{color}"/>' + text(s, x, 2, ink, 1, "start", None))
-
-
-def at(x, y, body):
-    return f'<g transform="translate({x:g} {y:g})">{body}</g>'
-
-
-# ─────────────────────────────── animation ────────────────────────────
-class Timeline:
-    """Collects @keyframes that all run for the whole loop."""
-
-    def __init__(self):
-        self.css, self.total, self.n = [], 0, 0
-
-    def add(self, frames, body, extra=""):
-        """frames: [(seconds, css, easing to the next frame)]"""
-        self.n += 1
-        name = f"k{self.n}"
-        if frames[-1][0] < self.total:
-            frames = frames + [(self.total, frames[-1][1], "linear")]
-        steps = "".join(f"{t / self.total * 100:.3f}%{{{css}"
-                        + (f";animation-timing-function:{ease}" if ease != "linear" else "") + "}"
-                        for t, css, ease in frames)
-        self.css.append(f"@keyframes {name}{{{steps}}}.{name}{{animation-name:{name}}}")
-        return f'<g class="t {name}"{extra}>{body}</g>'
-
-    def show(self, spans, body, base=0):
-        """Visible only during the given (from, to) spans."""
-        frames = [(0, "opacity:0", "step-end")]
-        for a, b in spans:
-            if frames[-1][0] == a:
-                frames.pop()
-            frames += [(a, "opacity:1", "step-end"), (b, "opacity:0", "step-end")]
-        frames = [f for f in frames if f[0] < self.total] + [(self.total, "opacity:0", "linear")]
-        return self.add(frames, body, f' opacity="{base}"')
-
-    def pop(self, t, body, rise=14, hold=1.1):
-        """Springs up at time t, lingers, then vanishes."""
-        return self.add([(0, "opacity:0;transform:translateY(0)", "step-end"),
-                         (t, "opacity:1;transform:translateY(0)", "cubic-bezier(.2,.9,.3,1.3)"),
-                         (t + .3, f"opacity:1;transform:translateY(-{rise}px)", "linear"),
-                         (t + hold, f"opacity:1;transform:translateY(-{rise + 2}px)", "step-end"),
-                         (t + hold + .01, "opacity:0;transform:translateY(0)", "linear")], body, ' opacity="0"')
-
-
-UP, DOWN = "cubic-bezier(.333,.667,.667,1)", "cubic-bezier(.333,0,.667,.333)"     # exact parabola halves
-
-
-def move(x, y):
-    return f"transform:translate({x:.2f}px,{y:.2f}px)"
-
 
 # ───────────────────────────────── level ──────────────────────────────
 def levels(counts):

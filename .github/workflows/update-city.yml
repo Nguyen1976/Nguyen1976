@@ -7,9 +7,7 @@ on:
   push:
     branches: [main]
     paths:                    # re-render right away when the generator itself changes
-      - "tools/city/*.py"
-      - "tools/stats/*.py"
-      - "tools/game/*.py"
+      - "tools/**.py"
       - ".github/workflows/update-city.yml"
 
 permissions:
@@ -48,14 +46,16 @@ jobs:
       - name: Render stats
         run: python tools/stats/render.py
 
-      - name: Render game banner
-        run: python tools/game/render.py      # reads the data fetched above
+      - name: Render pixel art
+        run: |                                # reads the data fetched above
+          python tools/game/render.py
+          python tools/game/sections.py
 
       - name: Commit changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add tools/city/data tools/stats/data svg/contribution-city.svg svg/github-stats.svg svg/commit-run.svg README.md
+          git add tools/city/data tools/stats/data svg README.md
           if git diff --cached --quiet; then
             echo "Nothing changed."
           else
