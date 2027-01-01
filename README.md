@@ -1,26 +1,13 @@
-<img src="./svg/commit-run.svg" width="100%" alt="Commit Run: a pixel platformer where a coder runs, jumps and squashes bugs across a level built from my last 35 days of contributions, then raises a flag with my current streak." />
-<h2 align="center">Technologies and Tools</h2>
-<img src="./svg/tech.svg" width="100%" alt="VS Code, Git, HTML5, CSS3, Bootstrap, Tailwind, JavaScript, Redux, React, Node.js, TypeScript, Next.js, NestJS" />
-
-<h2 align="center">Where to find me</h2>
-<p align="center">
-  <a href="https://www.facebook.com/profile.php?id=100065713971366"><img src="./svg/contact-facebook.svg" width="92" alt="Facebook" /></a>
-  <a href="mailto:Nguyen2202794@gmail.com"><img src="./svg/contact-email.svg" width="92" alt="Email" /></a>
-  <a href="https://www.linkedin.com/in/nguyen-nguyen-79a118324/"><img src="./svg/contact-linkedin.svg" width="92" alt="LinkedIn" /></a>
-  <a href="https://phenikaa-uni.edu.vn/vi"><img src="./svg/contact-phenikaa.svg" width="92" alt="Phenikaa University" /></a>
-  <a href="https://leetcode.com/u/Nguyen1976/"><img src="./svg/contact-leetcode.svg" width="92" alt="LeetCode" /></a>
-</p>
-
-<h2 align="center">My Favorite Quote</h2>
-<img src="./svg/quote.svg" width="100%" alt="“An ounce of action is worth a ton of theory!” / “Một chút hành động đáng giá hơn cả tấn lý thuyết!”" />
-
-<h2 align="center">My GitHub Stats</h2>
+<!-- Một bức tranh ghép từ 6 ảnh, vì mỗi ảnh chỉ gắn được 1 link. Đừng thêm dấu cách giữa các thẻ, ảnh sẽ bị hở khe. -->
+<p><img src="./svg/popup.svg" width="100%" align="top" alt="A pop-up book in pixel art: it opens by itself and a paper city folds up out of the page, one building per day of my last year of contributions, then the page turns and the same city lights up at night. 3,519 contributions over 289 active days in the past year, busiest day November 18 with 199. GitHub stats for Nguyễn Hà Nguyên: 5,350 contributions, 3,151 commits, 351 pull requests, 10 issues, 187 stars. Current streak 3 days, longest streak 71 days. The tabs on its sides are my stack: VS Code, Git, HTML5, CSS3, Bootstrap, Tailwind, JavaScript, Redux, React, Node.js, TypeScript, Next.js, NestJS. “An ounce of action is worth a ton of theory!” / “Một chút hành động đáng giá hơn cả tấn lý thuyết!”" /><a
+  href="https://www.facebook.com/profile.php?id=100065713971366"><img src="./svg/ribbon-facebook.svg" width="20%" align="top" alt="Facebook" /></a><a
+  href="mailto:Nguyen2202794@gmail.com"><img src="./svg/ribbon-email.svg" width="20%" align="top" alt="Email" /></a><a
+  href="https://www.linkedin.com/in/nguyen-nguyen-79a118324/"><img src="./svg/ribbon-linkedin.svg" width="20%" align="top" alt="LinkedIn" /></a><a
+  href="https://phenikaa-uni.edu.vn/vi"><img src="./svg/ribbon-phenikaa.svg" width="20%" align="top" alt="Phenikaa University" /></a><a
+  href="https://leetcode.com/u/Nguyen1976/"><img src="./svg/ribbon-leetcode.svg" width="20%" align="top" alt="LeetCode" /></a></p>
 
 <!-- Thống kê ngôn ngữ -->
 <!-- ![Top Langs](https://github-readme-stats.vercel.app/api/top-langs/?username=Nguyen1976&layout=compact&theme=dark) -->
-<img src="./svg/github-stats.svg" width="100%" alt="GitHub stats for Nguyễn Hà Nguyên: 5,350 contributions, 3,151 commits, 351 pull requests, 10 issues, 187 stars. Current streak 3 days, longest streak 71 days.">
-
-<img src="./svg/contribution-city.svg" width="100%" alt="Contribution city: a pixel-art skyline with one building per day of the last year, taller and brighter for busier days. 3,519 contributions over 289 active days, busiest day November 18 with 199.">
 
 <!-- Biểu đồ hoạt động -->
 <!--![Nguyen1976's github activity graph](https://github-readme-activity-graph.vercel.app/graph?username=Nguyen1976&theme=react-dark)-->

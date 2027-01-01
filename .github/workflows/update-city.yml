@@ -34,22 +34,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}             # fallback: public data only
         run: python tools/city/fetch.py
 
-      - name: Render city
-        run: python tools/city/render.py
-
       - name: Fetch stats
         env:
           PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python tools/stats/fetch.py
 
-      - name: Render stats
-        run: python tools/stats/render.py
-
-      - name: Render pixel art
-        run: |                                # reads the data fetched above
-          python tools/game/render.py
-          python tools/game/sections.py
+      - name: Render pop-up book
+        run: python tools/game/popup.py       # reads the data fetched above
 
       - name: Commit changes
         run: |
