@@ -255,7 +255,7 @@ def upright(pal, name, line):
     if name == "d":
         out += cloud(97, 112, (0, 0, 9, 5), (-9, 2, 7, 4), (10, 2, 9, 4)) + cloud(379, 126, (2, 0, 8, 5), (-7, 2, 8, 3.5), (12, 2, 6, 3))
     else:
-        out += star(88, 100, 3) + star(103, 124, 2) + star(378, 118, 2) + star(394, 96, 3)
+        out += star(77, 100, 3) + star(90, 124, 2) + star(390, 118, 2) + star(403, 96, 3)      # threads clear of the quote, 98 to 382 in the widest font
     return out + f'<text x="{CX}" y="80" text-anchor="middle" style="font:400 9px {MONO}" fill="{pal["ink"]}">{html.escape(line)}</text>'
 
 
