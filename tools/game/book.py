@@ -12,6 +12,7 @@ W, H, CX = 480, 398, 240
 L, R, TOP = 68, 412, 56                    # the page that stands up
 HINGE, EDGE, OUT = 234, 368, 34            # the fold, the front edge of the flat page, and how much wider it is there
 ROW0, ROWS = 242, 10                       # the back row, and one weekday toward the viewer
+NAME = "NGUYEN1976"                        # one letter for each of the ten flags
 
 # seconds: the cover opens, then a loop of a day and a night, each ending with a turn of the page
 LEAD, HOPS, HOP = 1.7, 2.6, .75
@@ -26,20 +27,17 @@ def base(row):
     return ROW0 + row * ROWS
 
 
-def half(y):
-    """How much wider the flat page is at this height than at the fold."""
-    return OUT * (y - HINGE) / (EDGE - HINGE)
-
-
 class Season:
     """What a time of the year changes in the book. On ordinary days, which are this class itself, that is nothing."""
     words = ""                             # for the alt text
     day, dark, hero = {}, {}, {}           # colours that replace the ordinary ones
     wait = 0                               # seconds that pass in the morning before the first tab is pulled
     longer = 0                             # seconds that its night outlasts an ordinary one
-    visitor = True                         # whether something comes down at night to look at the busiest day
+    visitor = True                         # whether something comes down at night to look at the busiest day: True for the usual one, or the picture of another
+    kitten = {}                            # other colours for the kitten, or None if it is somewhere else
     flags, emblems = (), {}                # colours of the flags with the name, and the pictures that can stand on them
     clear = H                              # the sign on the busiest day is kept above this line
+    wet = "dn"                             # when it may rain in the book as it does in Hanoi: by day, by night, or not if something else falls already
 
     def tree(self, x, y, week, luck):
         """A day off, which is a tree standing on (x, y), as {pixel: kind}; it blossoms if the season has a colour for that."""
@@ -54,6 +52,27 @@ class Season:
     def dress(self, b):
         """Everything the season adds, by the place where it goes; `b` holds what it may want to know about this book."""
         return {}
+
+
+# ─────────────────────────────── the garland ──────────────────────────
+def string(x):
+    """How high the string with the flags hangs."""
+    return 9 + 15 * (1 - ((x - CX) / CX) ** 2)
+
+
+def hung(i):
+    """Where the i-th of its ten flags is fastened: the middle of its upper edge."""
+    x = round(CX + (i - 4.5) * 25)
+    return x, round(string(x))
+
+
+def flag(c, x, y, color, ink, emblems):
+    """One flag with a letter, or with a picture that the season has for it."""
+    cells = {(x + a, y + b) for a in range(-10, 11) for b in range(22) if b < 22 - max(0, 4 - abs(a))}
+    pix = {k: color for k in cells}
+    paint(pix, {(a, b) for a, b in cells if (a, b + 1) not in cells}, mix(color, "#3a1f2c", .25))
+    paint(pix, {(a, b) for a, b in cells if b < y + 2}, mix(color, "#ffffff", .25))
+    return draw(pix) + (fine(c, x + .5, y + 4, ink, 2, "middle") if c not in emblems else at(x - 6.5, y + 4, emblems[c]))
 
 
 # ─────────────────────────────── in the sky ───────────────────────────
@@ -127,6 +146,16 @@ def carry(hue):
     """The colour of a technology, lifted until it shines at night."""
     glow = sum(int(hue[i:i + 2], 16) * f for i, f in ((1, .3), (3, .59), (5, .11)))
     return mix(hue, "#ffffff", max(.1, min(.5, (165 - glow) / 190)))
+
+
+def mounds(*domes):
+    """The crest of a range of round hills, each (middle, top, half as wide as this), for every x of the page."""
+    return [min(round(top + ((x + .5 - cx) / wide) ** 2 * 26) for cx, top, wide in domes) for x in range(L, R)]
+
+
+def under(tops, low=HINGE):
+    """Everything below a crest, as one path."""
+    return f"M{L} {low}V{tops[0]}" + "".join(f"H{L + x}V{tops[x]}" for x in range(1, R - L) if tops[x] != tops[x - 1]) + f"H{R}V{low}z"
 
 
 def line(a, b):

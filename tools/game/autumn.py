@@ -25,7 +25,6 @@ DARK = {"sky": ("#1b1434", "#45284f", "#a3574d"), "hills": ("#573459", "#45294d"
 HERO = {"C": "#e2a33c", "P": "#b5523b", "Q": "#8f3d30"}
 FLAGS = (("#cf5b3c", "#fff3dc"), ("#eab04a", "#4a3226"), ("#7f8f57", "#fff6e2"))
 
-NAME = "NGUYEN1976"
 PITCH, HIGH = 6, 89                            # from one leaf of the graph to the next, and where its first row begins
 MIDDLE, CROWN = 186, 21                        # how high the middle of a crown is, and how far its leaves are from there at most
 FLIGHT, FALL = 1.55, 3.2                       # seconds from a tree to the graph by night, and to a roof by day

@@ -13,7 +13,7 @@ import zlib
 
 FINER = 3                                  # the PNGs are this much finer than the pixel art, which is about what a sharp screen shows of it
 # only Firefox knows -moz-appearance. Opened by itself the file is as wide as the window, and GitHub forbids it to show any PNG then: back to shapes
-CSS = ".png{display:none}@supports(-moz-appearance:none){@media(min-aspect-ratio:119/100) and (max-aspect-ratio:122/100){.png{display:inline;image-rendering:optimizeQuality}.cut{display:none}}}"
+CSS = ".png{display:none}@supports(-moz-appearance:none){@media(min-aspect-ratio:%d/100) and (max-aspect-ratio:%d/100){.png{display:inline;image-rendering:optimizeQuality}.cut{display:none}}}"
 TAG = re.compile(r'<(/?)([\w:]+)((?: [\w:-]+="[^"]*")*)(/?)>')
 WHOLE = re.compile(r"(?:M-?\d+ -?\d+(?:[hvHV]-?\d+)+z)+")
 MOVED = re.compile(r"(?:translate\((-?\d+) (-?\d+)\))? ?(?:scale\((\d+)\))?")
@@ -207,4 +207,5 @@ def bake(src):
             seen = kid.end
         return out + press(run, ink, vars_) + src[seen:node.end]
 
-    return walk(root, "#000000", {}).replace("</style>", CSS + "</style>", 1)
+    wide, high = map(int, re.search(r'viewBox="-?\d+ -?\d+ (\d+) (\d+)"', src).groups())
+    return walk(root, "#000000", {}).replace("</style>", CSS % (100 * wide // high - 1, -(-100 * wide // high) + 1) + "</style>", 1)

@@ -133,11 +133,11 @@ def low_sun():
 
 
 # ─────────────────────────────── on the glass ─────────────────────────
-def free(x, y):
-    """Whether frost may grow here: not in front of the book, the flags, the tabs, or the two who sit on them."""
-    wide = half(min(max(y, HINGE), EDGE)) + 8
-    taken = (L - wide, TOP - 8, R + wide, EDGE + 14), (104, 0, 376, 50), (0, 82, L, 236), (R, 57, W, 236), (14, 56, 58, 92)
-    return 0 <= x < W and 0 <= y < H - 5 and not any(x1 <= x < x2 and y1 <= y < y2 for x1, y1, x2, y2 in taken)
+def free(shape, x, y):
+    """Whether frost may grow here: not in front of the book, or of anything else that is there to be read."""
+    wide = shape.half(min(max(y, HINGE), shape.edge)) + 8
+    return (shape.left <= x < shape.right and shape.top <= y < shape.low - 5
+            and not any(x1 <= x < x2 and y1 <= y < y2 for x1, y1, x2, y2 in ((L - wide, TOP - 8, R + wide, shape.edge + 14), *shape.taken())))
 
 
 def plume(x, y, a, size, bend, rnd, spine, barbs, twig=False):
@@ -155,17 +155,20 @@ def plume(x, y, a, size, bend, rnd, spine, barbs, twig=False):
                 plume(x, y, a + way * .75, size * (.52 - .3 * t), way * 1.1, rnd, spine, barbs, True)
 
 
-def frost():
-    """Frost flowers that grow from the edges of the window while the book opens."""
-    fans = {(0, 0): ((4, 84, .25), (24, 58, .9), (46, 40, -.6), (66, 52, -.9), (86, 66, -.25)), (W, 0): ((176, 88, -.25), (157, 60, -.9), (133, 42, .6), (113, 50, .9), (94, 56, .2)),
-            (0, H - 12): ((-87, 104, .3), (-68, 66, .9), (-44, 42, .7)), (W, H - 12): ((267, 110, -.3), (249, 66, -.9), (226, 44, -.7))}
-    out = ""
+def frost(shape, today):
+    """Frost flowers that grow from the edges of the window while the book opens, but not over the small one in the wall, which shows the weather of `today`."""
+    left, top, right, low = shape.left, shape.top, shape.right, shape.low
+    fans = {(left, top): ((4, 84, .25), (24, 58, .9), (46, 40, -.6), (66, 52, -.9), (86, 66, -.25)), (right, top): ((176, 88, -.25), (157, 60, -.9), (133, 42, .6), (113, 50, .9), (94, 56, .2)),
+            **({(left, low - 12): ((-87, 104, .3), (-68, 66, .9), (-44, 42, .7)), (right, low - 12): ((267, 110, -.3), (249, 66, -.9), (226, 44, -.7))} if shape.bare else {})}
+    out, near = "", (shape.window[0] + shape.window[2], shape.window[1])
+    if today and math.dist(near, (right, top)) < 50:
+        del fans[right, top]
     for (x, y), plumes in fans.items():
         rnd, spine, barbs = _rng(f"frost{x}{y}"), set(), set()
         for a, size, bend in plumes:
             plume(x, y, math.radians(a), size, bend, rnd, spine, barbs)
-        spine, barbs = ({c for c in cells if free(*c)} for cells in (spine, barbs - spine))
-        haze = f'<circle cx="{x}" cy="{y if not y else y - 62}" r="{98 if not y else 64}" fill="url(#rime)"/>'
+        spine, barbs = ({c for c in cells if free(shape, *c)} for cells in (spine, barbs - spine))
+        haze = f'<circle cx="{x}" cy="{y if y == top else y - 62}" r="{98 if y == top else 64}" fill="url(#rime)"/>'
         out += f'<g class="frost" style="transform-origin:{x}px {y}px">{haze}<path fill="#dcecfa" opacity=".4" d="{area(barbs)}"/><path fill="#fff" opacity=".75" d="{area(spine)}"/></g>'
     return out
 
@@ -265,6 +268,6 @@ class Winter(Season):
         mist, mask = breath(b, cx - side * AWAY, side, breathe, draws, hits)
         wool = {c: YARN[v] for c, v in WOOL.items()}
         return {"day": {"sky": at(sun_x, 138, low_sun()), "front": growing(b, year, cx)}, "night": {"sky": "", "front": "".join(stars()) + shining(b, year, cx, side, hits) + splinters(cx, side, hits)},
-                "air": frost() + mist, "held": wool, "shine": draw(wool) + puffs(),
+                "air": frost(b.shape, b.today) + mist, "held": wool, "shine": draw(wool) + puffs(),
                 "greeting": "HI*WINTERo", "turned": hits[0], "cheer": hits[0] + .1,
                 "defs": defs(mask), "css": css(b.tl.total, b.when.dusk - b.when.hops + 1.9, b.dawn - b.pulls[0] + 2.2)}

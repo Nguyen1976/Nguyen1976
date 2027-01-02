@@ -1,12 +1,16 @@
-"""Which season the pop-up book is in. Tết and Trung thu, the Mid-Autumn Festival, follow the moon; Christmas has a date of its own, winter lasts from December until Tết, spring from Tết until the end of May, and summer and autumn have three months each. So every day has a season, and the plain book is only what they all start from."""
+"""Which season the pop-up book is in. Winter lasts from December until Tết, spring from Tết until the end of May, and summer and autumn have three months each, so every day has a season, and the plain book is only what they all start from.
+On top of that there are the feasts: Tết, the Hùng Kings' day and Trung thu, the Mid-Autumn Festival, follow the moon, and the first of April, Halloween and Christmas have dates of their own."""
 import datetime
 import math
 import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from game.aprilfools import AprilFools  # noqa: E402
 from game.autumn import Autumn  # noqa: E402
 from game.book import Season  # noqa: E402
+from game.gioto import GioTo  # noqa: E402
+from game.halloween import Halloween  # noqa: E402
 from game.midautumn import MidAutumn  # noqa: E402
 from game.noel import Noel  # noqa: E402
 from game.spring import Spring  # noqa: E402
@@ -15,7 +19,7 @@ from game.tet import Tet  # noqa: E402
 from game.winter import Winter  # noqa: E402
 
 HANOI = datetime.timedelta(hours=7)
-DRESS = {"": Season(), "tet": Tet(), "spring": Spring(), "summer": Summer(), "midautumn": MidAutumn(), "autumn": Autumn(), "noel": Noel(), "winter": Winter()}
+DRESS = {"": Season(), "tet": Tet(), "spring": Spring(), "summer": Summer(), "midautumn": MidAutumn(), "autumn": Autumn(), "noel": Noel(), "winter": Winter(), "aprilfools": AprilFools(), "gioto": GioTo(), "halloween": Halloween()}
 
 
 def new_moon(k):
@@ -49,11 +53,23 @@ def mid_autumn(year):
     return first_moon(year, 8, 25) + datetime.timedelta(14)
 
 
+def hung_kings(year):
+    """Giỗ Tổ, the tenth day of the third lunar month. Up to 2100 this is a month late only in 2061 and 2080."""
+    return first_moon(year, 3, 23) + datetime.timedelta(9)
+
+
 def season(today):
     """It is Tết from the day the Kitchen Gods leave, a week before, to the tenth of the first month; spring follows until the end of May, then come summer, which is June, July and August, and autumn until the end of November;
-    lanterns are out from ten days before the full moon to two days after, and in some years that cuts the summer short; winter is from December until Tết, with Christmas in between, from 12 to 26 December."""
+    the bronze drum is there for the first ten days of the third lunar month, the last of which is the Hùng Kings' day; lanterns are out from ten days before the full moon to two days after, and in some years that cuts the summer short;
+    the pumpkins come for the last eight days of October; winter is from December until Tết, with Christmas in between, from 12 to 26 December. The first of April goes before everything else."""
+    if (today.month, today.day) == (4, 1):
+        return "aprilfools"
     if today.month == 12:
         return "noel" if 12 <= today.day <= 26 else "winter"
+    if today.month == 10 and today.day >= 24:
+        return "halloween"
+    if 0 <= (hung_kings(today.year) - today).days <= 9:
+        return "gioto"
     since = (today - tet(today.year)).days
     if since <= 9:
         return "tet" if since >= -7 else "winter"

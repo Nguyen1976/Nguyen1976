@@ -163,6 +163,7 @@ def paper_flake(x, y, rows):
 def flight(b, x, land):
     """Santa Claus on his way past the book: along its upper edge, between the quote and the flags."""
     begin, secs = land - .5 - 5 * (x - 15 + 95) / 600, 5
+    over = b.shape.seat(49, 76)[0] - 4                                 # where the two sit
     def height(a):
         k = max(j for j in range(len(ROUTE) - 1) if ROUTE[j][0] <= a or not j)
         (x1, y1), (x2, y2) = ROUTE[k:k + 2]
@@ -177,7 +178,7 @@ def flight(b, x, land):
     herd = "".join(f'<g class="s{(k + j) % 2}">{draw(outline(stamp(rows, DEER_COLORS | ({"N": "#ff5a48"} if k == 2 else {}), 30 + 17 * k, 2 + k % 2), "#fff6e2"))}</g>' for k in range(3) for j, rows in enumerate(DEER))
     reins = '<path fill="none" stroke="#f2c25c" stroke-width=".7" d="M13 7L40 9L57 10L74 9"/>'
     dust = "".join(f'<path class="w{k % 2}" fill="#ffe39a" opacity="{.95 - k * .075:.2f}" d="M{-4 - k * 5} {9 + (k * 5) % 7 - 3}h{2 if k < 5 else 1}v{2 if k < 5 else 1}h-{2 if k < 5 else 1}z"/>' for k in range(11))
-    return b.tl.add(frames, dust + draw(outline(stamp(SANTA, SANTA_COLORS), "#fff6e2")) + herd + reins, ' opacity="0"'), begin + secs * (45 + 95) / 600
+    return b.tl.add(frames, dust + draw(outline(stamp(SANTA, SANTA_COLORS), "#fff6e2")) + herd + reins, ' opacity="0"'), begin + secs * (over + 95) / 600
 
 
 def present(b, when):
@@ -199,11 +200,10 @@ def snowfall(name, box, sorts):
     return out
 
 
-def settled():
+def settled(shape):
     """Snow that stays on the frame of the book and on its tabs, which are all pulled out by then."""
     rnd, cells = _rng("settled"), set()
-    edges = [(L - 5, R + 5, TOP - 5)] + [(L - 63, L - 5, 84 + k * 25) for k in range(6)] + [(R + 5, R + 63, 59 + k * 25) for k in range(7)]
-    for x, end, y in edges:
+    for x, end, y in shape.ledges():
         cells |= {(a, y - 1) for a in range(x, end)}
         while x < end:
             n, high = 5 + int(next(rnd) * 10), next(rnd) < .6
@@ -212,8 +212,8 @@ def settled():
     return area(cells)
 
 
-def defs(hues):
-    lie = OUT * (300 - HINGE) / (EDGE - HINGE)
+def defs(shape, hues):
+    lie = shape.half(300)
     return ("".join(f'<linearGradient id="g{hue[1:]}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{hue}" stop-opacity="0"/><stop offset=".6" stop-color="{hue}" stop-opacity="{GLOW}"/><stop offset="1" stop-color="{hue}" stop-opacity="0"/></linearGradient>' for hue in sorted({carry(hue) for hue in hues})) + '<radialGradient id="star">' + "".join(f'<stop offset="{at_}" stop-color="#ffd27a" stop-opacity="{a}"/>' for at_, a in ((0, .7), (.15, .46), (.3, .28), (.5, .13), (.75, .035), (1, 0))) + "</radialGradient>"
             + f'<clipPath id="snow"><path d="M{L} {TOP}H{R}V{HINGE}L{R + lie:.1f} 300H{L - lie:.1f}L{L} {HINGE}z"/></clipPath>')
 
@@ -232,6 +232,7 @@ def css(loop, day_gone, night_gone, flare_gone, rows):
 
 
 class Noel(Season):
+    wet = ""                               # it snows already
     words = ("For Christmas the city is gingerbread, and every tab that is pulled by day lets icing fall on its roofs. By night the stack becomes a Christmas tree, one layer with its own lights for every technology, "
              "Santa Claus flies past and drops the star on the top, and it snows out of the book. ")
     day, dark, hero = DAY, DARK, HERO
@@ -249,11 +250,12 @@ class Noel(Season):
     def dress(self, b):
         (x, ground), land = stage(b), b.full + 1.3                     # when the star reaches the tree
         santa, passes = flight(b, x, land)
+        s, more = b.shape, (b.shape.right - b.shape.left) * (b.shape.low - b.shape.top) / (W * H)
         inside = f'<g clip-path="url(#snow)"><g class="flurry">{snowfall("inside", (L - 20, TOP, R + 20, 300), ((34, 1, 27, .85), (22, 2, 19, .9)))}</g></g>'
         outside = b.tl.add([(0, "opacity:0", "linear"), (land + .2, "opacity:0", "linear"), (land + 2, "opacity:1", "linear"), (b.dawn + .4, "opacity:1", "linear"), (b.dawn + 1.5, "opacity:0", "linear")],
-                           snowfall("outside", (-6, 0, W + 6, H), ((46, 1, 36, .8), (30, 2, 25, .85))) + f'<path fill="#f3f6ff" d="{settled()}"/>', ' opacity="0"')
+                           snowfall("outside", (s.left - 6, s.top, s.right + 6, s.low), ((round(46 * more), 1, 36, .8), (round(30 * more), 2, 25, .85))) + f'<path fill="#f3f6ff" d="{settled(s)}"/>', ' opacity="0"')
         sun_ = f'<g class="t darc" style="transform-origin:{CX}px 262px">{at(CX, 130, lollipop())}</g>'
         return {"day": {"sky": sun_, "hills": woods("d", b.sunny)}, "night": {"sky": "", "hills": woods("n", b.starry), "front": paper_flake(77, 100, FLAKE) + paper_flake(91, 126, FLAKELET) + paper_flake(389, 120, FLAKELET) + paper_flake(402, 98, FLAKE) + tree(b, x, ground, land)},
                 "roofs": roofs(b.blocks), "air": inside + outside + santa, "held": {c: {"R": "#e04a3f", "W": "#fffaf2"}[v] for c, v in HATS.items()}, "shine": present(b, passes),
                 "greeting": "MERRY*XMAS", "turned": land + .1, "cheer": land + .3,
-                "defs": defs(b.hues), "css": css(b.tl.total, DUSK - HOPS + .7, b.dawn - LIGHTS + 2.2, b.dawn - land + 2.2, b.starry["rows"])}
+                "defs": defs(s, b.hues), "css": css(b.tl.total, DUSK - HOPS + .7, b.dawn - LIGHTS + 2.2, b.dawn - land + 2.2, b.starry["rows"])}

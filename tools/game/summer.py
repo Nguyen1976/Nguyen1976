@@ -98,10 +98,11 @@ def curtain(b, storm, clear):
     return gloom, f'<g clip-path="url(#sky)">{out}</g>'
 
 
-def rain(name, n, size, secs, faint):
+def rain(shape, name, n, size, secs, faint):
     """Rain without end: a sheet of streaks, drawn twice, that slides down by its own height and a little to the left."""
-    rnd, tall, aside = _rng(name), H + 12, 46
-    spots = [(int(next(rnd) * (W + aside)), int(next(rnd) * tall)) for _ in range(n)]
+    wide, high = shape.right - shape.left, shape.low - shape.top
+    rnd, tall, aside = _rng(name), high + 12, 46
+    spots = [(shape.left + int(next(rnd) * (wide + aside)), shape.top + int(next(rnd) * tall)) for _ in range(round(n * wide * high / (W * H)))]
     half_ = size // 2
     d = "".join(f"M{x + a} {y + b}h1v{half_}h-1zM{x + a - 1} {y + b + half_}h1v{half_}h-1z" for x, y in spots for a, b in ((0, 0), (aside, -tall)))
     return f'<path class="pour" style="--x:{-aside}px;--y:{tall}px;animation-duration:{secs}s" fill="#eef8ff" opacity="{faint}" d="{d}"/>'
@@ -109,9 +110,9 @@ def rain(name, n, size, secs, faint):
 
 def drips(b, pour, clear):
     """Rings where drops hit the page."""
-    rnd, out = _rng("drips"), ""
+    rnd, out, half = _rng("drips"), "", b.shape.half
     for k in range(15):
-        y = 307 + int(next(rnd) * 56)
+        y = 307 + int(next(rnd) * (b.shape.edge - 312))
         x = L - half(y) + 10 + (k + next(rnd)) / 15 * (R - L + 2 * half(y) - 20)
         out += at(round(x), y, f'<use href="#drip" class="drip" style="animation-delay:-{next(rnd):.2f}s"/>')
     return b.tl.add([(0, "opacity:0", "linear"), (pour + .2, "opacity:0", "linear"), (pour + .7, "opacity:1", "linear"), (clear + .2, "opacity:1", "linear"), (clear + 1.6, "opacity:0", "linear")], out, ' opacity="0"')
@@ -135,7 +136,7 @@ def kite():
 
 def flying(b, x, y, storm, snap):
     """The kite on its string, until the string breaks and the wind takes it out of the book."""
-    (hx, hy), dawn = HAND, b.dawn
+    (hx, hy), dawn = b.shape.seat(*HAND), b.dawn
     cord = f'<path fill="none" stroke="#fff8e6" stroke-width=".7" opacity=".85" d="M{hx + .5} {hy}Q{(hx + x) / 2 + 8} {(hy + y) / 2 + 9} {x + .5} {y + .5}"/>'
     cord = b.tl.add([(0, "opacity:1;transform:rotate(0deg)", "linear"), (snap, "opacity:1;transform:rotate(0deg)", "ease-in"), (snap + .7, "opacity:0;transform:rotate(38deg)", "step-end"), (dawn + .5, "opacity:0;transform:rotate(0deg)", "ease-in-out"), (dawn + 1.5, "opacity:1;transform:rotate(0deg)", "linear")],
                     cord, f' style="transform-origin:{hx}px {hy}px"')
@@ -173,7 +174,8 @@ def mirror(b):
                 deep = (2 * base(row) - 1 - y - WET) * .8
                 if (what == "w") == glass and 0 <= deep < DEEP:
                     seen[x, int(deep)] = row, what, lit.get((x, y)) if glass else None
-    printed = {(x + a, y) for name, x in b.months for a in range(-2, fine_width(name) + 2) for y in range(1, 11)}
+    k = b.shape.date
+    printed = {(x + a, y) for name, x in b.months for a in range(-2, math.ceil(fine_width(name) * k) + 2) for y in range(1, 4 + math.ceil(7 * k))}
     houses, lights = [{}, {}], [[set() for _ in b.lights] for _ in (0, 1)]
     for (x, y), (row, what, k) in seen.items():
         for turn in (0, 1):
@@ -188,7 +190,7 @@ def mirror(b):
 def puddle(b, pour, clear):
     """What the wet page shows by day and by night. It fades toward the edge, and the numbers are printed on top of it."""
     houses, lights = mirror(b)
-    low = WET + DEEP + 1
+    low, half = WET + DEEP + 1, b.shape.half
     fade = lambda name: f'<path fill="url(#{name}dry)" d="M{L - half(WET):.1f} {WET}H{R + half(WET):.1f}L{R + half(low):.1f} {low}H{L - half(low):.1f}z"/>'
     city = lambda name: "".join(f'<g class="s{turn}">' + "".join(f'<g class="{name}{row}">' + (f'<path id="w{turn}{row}{what}" class="{what}" d="{area(cells)}"/>' if name == "d" else f'<use href="#w{turn}{row}{what}"/>') + "</g>" for (row, what), cells in sorted(houses[turn].items())) + "</g>" for turn in (0, 1))
     hinge, flat_, up = f' style="transform-origin:0 {WET}px"', "transform:scaleY(0)", "transform:scaleY(1)"      # the reflection folds together with the city
@@ -295,7 +297,7 @@ class Summer(Season):
     words = ("In summer a kite flies over the city until a downpour carries it off. After the rain every technology adds a band in its own colour to a rainbow. "
              "By night the lights of the city shine in the wet page, and the fireflies that come out with every technology gather into a new kite. ")
     day, dark, hero = DAY, DARK, HERO
-    wait, longer, visitor = 3.6, 2.6, False
+    wait, longer, visitor, wet = 3.6, 2.6, False, "n"                  # by day it has a downpour of its own
     flags, emblems = FLAGS, emblems()
 
     def tree(self, x, y, week, luck):
@@ -310,7 +312,7 @@ class Summer(Season):
         gloom, clouds_ = curtain(b, storm, clear)
         wet = lambda a, c, body: b.tl.add([(0, "opacity:0", "linear"), (pour, "opacity:0", "linear"), (pour + .5, "opacity:1", "linear"), (a, "opacity:1", "linear"), (c, "opacity:0", "linear")], body, ' opacity="0"')
         sun_ = b.tl.add([(0, "opacity:1", "linear"), (storm + .5, "opacity:1", "linear"), (storm + .9, "opacity:0", "linear"), (clear + .9, "opacity:0", "linear"), (clear + 1.3, "opacity:1", "linear")], at(*SUN, blaze()))
-        shower = wet(clear, clear + 1.1, f'<rect width="{W}" height="{H}" fill="#21465c" opacity=".16"/>' + rain("near", 160, 10, .72, .6)) + wet(clear + 1.5, clear + 4.5, rain("far", 70, 6, 1.05, .45))
+        shower = wet(clear, clear + 1.1, f'<rect{b.shape.corner()} fill="#21465c" opacity=".16"/>' + rain(b.shape, "near", 160, 10, .72, .6)) + wet(clear + 1.5, clear + 4.5, rain(b.shape, "far", 70, 6, 1.05, .45))
         return {"day": {"sky": gloom + rainbow(b, *bow) + sun_, "front": clouds_}, "floor": puddle(b, pour, clear),
                 "air": flying(b, kx, ky, storm, snap) + shower + reunion(b, kx, ky, gather), "shine": shades(b, storm, clear) + leaf(b, pour, clear),
                 "greeting": "HI*SUMMERo", "turned": gather + 2.3, "cheer": gather + 2.4,

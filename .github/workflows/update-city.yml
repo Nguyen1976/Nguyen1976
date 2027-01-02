@@ -40,6 +40,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python tools/stats/fetch.py
 
+      - name: Look at the weather in Hanoi
+        continue-on-error: true               # without it the book looks as it does on any other day
+        run: python tools/weather/fetch.py
+
       - name: Render pop-up book
         run: python tools/game/popup.py       # reads the data fetched above
 
@@ -47,7 +51,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add tools/city/data tools/stats/data svg README.md
+          git add tools/city/data tools/stats/data tools/weather/data svg README.md
           if git diff --cached --quiet; then
             echo "Nothing changed."
           else
