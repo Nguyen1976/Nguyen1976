@@ -18,6 +18,7 @@ from pixel import *  # noqa: E402,F403
 from pixel import _rng  # noqa: E402
 from city.render import UFO, UFO_COLORS, _levels, summary  # noqa: E402
 from game import seasons  # noqa: E402
+from game.bake import bake  # noqa: E402
 from game.book import *  # noqa: E402,F403
 from game.canvas import *  # noqa: E402,F403
 from game.sections import CONTACTS, MONO, QUOTES, SVG, TECH  # noqa: E402
@@ -142,6 +143,12 @@ def springs(when):
     return "".join(frames(f"d{k}", 0, when.hops + k * HOP - k * .07, when.dusk) for k in range(13)) + frames("n", when.nightfall, None, when.dawn)
 
 
+def unseen(css):
+    """Whatever is transparent for a while is hidden as well, because browsers go on painting it otherwise."""
+    hide = lambda m: f"{m[0]};visibility:{'visible' if float(m[1]) else 'hidden'}"
+    return re.sub(r"@keyframes [\w-]+\{(?:[^{}]|\{[^{}]*\})*\}", lambda m: re.sub(r"opacity:([\d.]+)", hide, m[0]) if re.search(r"opacity:0(?![.\d])", m[0]) else m[0], css)
+
+
 # ─────────────────────────────── the pages ────────────────────────────
 def quad(y1, y2, color, more=0):
     """A strip across the flat page, `more` pixels wider than the paper."""
@@ -209,6 +216,11 @@ def upright(pal, name, line, dress):
 
 
 # ─────────────────────────────── the book ─────────────────────────────
+def room(y):
+    """The whole width of the picture down to this height, with round corners at the top."""
+    return f"M0 {y}V5a5 5 0 0 1 5 -5H{W - 5}a5 5 0 0 1 5 5V{y}z"
+
+
 def hue_of(tech):
     """The colour of a technology: its tile, unless that is too dark to shine."""
     _, bg, fg, _ = tech
@@ -360,22 +372,22 @@ def build_popup(cal, s, season=""):
         cheer = tl.add([(0, "transform:translateY(0)", "linear")] + [(t, f"transform:translateY({y}px)", e) for t, y, e in hops], cheer)
         turned = tl, mood, more["greeting"], more["turned"], dawn + .7
     grain = "".join(f'<path fill="#3b2018" opacity=".13" d="M{x} {y}h{w}v1h-{w}z"/>' for x, y, w in ((0, 246, 40), (430, 259, 50), (0, 291, 30), (452, 316, 28), (0, 347, 22), (60, 389, 120), (250, 394, 150), (0, 383, 50), (420, 385, 60)))
-    room = (f'<rect width="{W}" height="225" fill="url(#wall)"/><rect y="224" width="{W}" height="{H - 222}" fill="url(#desk)"/><rect y="224" width="{W}" height="1" fill="#c08a5c"/>{grain}'
-            f'<rect width="{W}" height="{H}" fill="url(#lamp)"/>' + tl.add([(0, "opacity:0", "linear"), (dusk + 1.2, "opacity:0", "ease-in-out"), (dusk + 2.6, "opacity:1", "linear"), (dawn + .9, "opacity:1", "ease-in-out"), (dawn + 2.1, "opacity:0", "linear")],
-                                                                                f'<rect width="{W}" height="{H}" fill="url(#dim)"/>', ' opacity="0"') + f'<ellipse cx="{CX}" cy="{EDGE + 7}" rx="236" ry="15" fill="#1d0f12" opacity=".32"/>')
+    desk = (f'<path d="{room(225)}" fill="url(#wall)"/><rect y="224" width="{W}" height="{H - 222}" fill="url(#desk)"/><rect y="224" width="{W}" height="1" fill="#c08a5c"/>{grain}'
+            f'<path d="{room(H)}" fill="url(#lamp)"/>' + tl.add([(0, "opacity:0", "linear"), (dusk + 1.2, "opacity:0", "ease-in-out"), (dusk + 2.6, "opacity:1", "linear"), (dawn + .9, "opacity:1", "ease-in-out"), (dawn + 2.1, "opacity:0", "linear")],
+                                                                                f'<path d="{room(H)}" fill="url(#dim)"/>', ' opacity="0"') + f'<ellipse cx="{CX}" cy="{EDGE + 7}" rx="236" ry="15" fill="#1d0f12" opacity=".32"/>')
     back = (f'<rect x="{L - 5}" y="{TOP - 5}" width="{R - L + 10}" height="{HINGE - TOP + 5}" fill="{RED}"/><rect x="{L - 5}" y="{TOP - 5}" width="{R - L + 10}" height="1" fill="#d0705f"/>'
             f'<rect x="{L - 2}" y="{TOP - 2}" width="{R - L + 4}" height="{HINGE - TOP + 2}" fill="{SHADE}"/>')
     block = quad(HINGE, EDGE + 11, RED, 4) + quad(EDGE, EDGE + 8, SHADE) + "".join(quad(EDGE + k, EDGE + k + 1, "#b9a27c") for k in (2, 4, 6))
     tails = "".join(ribbon(i * 96 + 48, EDGE + 9, H + 2, cloth(color)) for i, (_, _, color, _) in enumerate(CONTACTS))
-    scene = (room + tails + tabs + f'<g class="stand">{back}{upright(starry, "n", " ".join(QUOTES[1]), more.get("night", {}))}{day_sky}</g>' + block + flat(sunny, days, weeks, s, year, active, floor.get("day", "")) + night_ground
-             + more.get("ground", "") + "".join(skyline(blocks, name, more.get("roofs", {}).get(name, {})) for name in "dn") + glow + flags + visitor + more.get("air", "") + f'<g class="cover">{cover(days)}</g><g class="crew"><g class="nod">{cheer}</g></g>' + bunting(turned))
+    scene = (desk + tails + tabs + f'<g class="stand">{back}{upright(starry, "n", " ".join(QUOTES[1]), more.get("night", {}))}{day_sky}</g>' + block + flat(sunny, days, weeks, s, year, active, floor.get("day", "")) + night_ground
+             + more.get("ground", "") + "".join(skyline(blocks, name, more.get("roofs", {}).get(name, {})) for name in "dn") + glow + flags + visitor + (f'<g clip-path="url(#page)">{more["air"]}</g>' if "air" in more else "") + f'<g class="cover">{cover(days)}</g><g class="crew"><g class="nod">{cheer}</g></g>' + bunting(turned))
 
     grad = lambda i, *stops: f'<linearGradient id="{i}" x1="0" y1="0" x2="0" y2="1">' + "".join(f'<stop offset="{o}" stop-color="{c}"' + (f' stop-opacity="{a[0]}"' if a else "") + "/>" for o, c, *a in stops) + "</linearGradient>"
     glow_ = lambda i, c, a, more="": f'<radialGradient id="{i}"{more}><stop offset="0" stop-color="{c}" stop-opacity="{a}"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient>'
     defs = (grad("wall", (0, "#1d3d42"), (1, "#33605b")) + grad("desk", (0, "#8f6041"), (1, "#6a4431")) + grad("dsky", *zip((0, .5, .85), sunny["sky"])) + grad("nsky", *zip((0, .5, .9), starry["sky"]))
             + grad("fold", (0, "#3a1f2c", .28), (1, "#3a1f2c", 0)) + grad("ufo", (0, "#c9ffe2", .62), (1, "#b9ffd8", .1)) + grad("dim", (0, "#0a0c1e", .62), (.8, "#0a0c1e", .5), (1, "#0a0c1e", 0))
             + glow_("city", "#ff9f7d", .62) + glow_("dmist", *sunny["mist"]) + glow_("nmist", *starry["mist"]) + glow_("lamp", "#e6f0b8", .17, ' cx=".16" cy="0" r=".8"')
-            + more.get("defs", "") + f'<clipPath id="page"><path d="M0 {H + 2}V5a5 5 0 0 1 5 -5H{W - 5}a5 5 0 0 1 5 5V{H + 2}z"/></clipPath>')
+            + more.get("defs", "") + f'<clipPath id="page"><path d="{room(H + 2)}"/></clipPath>')
     pct = lambda t: f"{t / loop * 100:.2f}%"
     swing = lambda name, a, b, r: f".{name}{{animation-name:{name}}}@keyframes {name}{{0%,{pct(a)}{{transform:rotate({-r}deg)}}{pct(b)}{{transform:rotate({r}deg)}}{pct(b + .02)},100%{{transform:rotate({-r}deg)}}}}"
     css = (f".t{{animation-duration:{loop}s;animation-iteration-count:infinite;animation-timing-function:linear;animation-fill-mode:both;animation-delay:{LEAD}s}}"
@@ -392,15 +404,15 @@ def build_popup(cal, s, season=""):
            + ".wave{animation:wave 5s ease-in-out infinite}@keyframes wave{0%,100%{transform:rotate(-2.2deg)}50%{transform:rotate(2.2deg)}}"
            + ".sway{animation:sway 7s ease-in-out infinite}@keyframes sway{0%,100%{transform:translateX(-2px)}50%{transform:translateX(2px)}}"
            + ".f1,.f2{animation:flag 1s step-end infinite}.f2{opacity:0;animation-delay:-.5s}@keyframes flag{0%{opacity:1}50%,100%{opacity:0}}" + more.get("css", "") + "".join(tl.css))
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W * 2}" height="{H * 2}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="t">
+    return bake(f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W * 2}" height="{H * 2}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="t">
 <title id="t">{html.escape(s["name"])}: a pop-up book with a city built from a year of contributions</title>
-<style>{css}
+<style>{unseen(css)}
 @media (prefers-reduced-motion:reduce){{*{{animation:none!important}}.late,.night{{display:none}}.on{{opacity:1}}}}
 </style>
 <defs>{defs}</defs>
-<g clip-path="url(#page)">{scene}</g>
+{scene}
 </svg>
-'''
+''')
 
 
 # ─────────────────────────────── the ribbons ──────────────────────────
