@@ -11,6 +11,7 @@ from game.canvas import *  # noqa: E402,F403
 W, H, CX = 480, 398, 240
 L, R, TOP = 68, 412, 56                    # the page that stands up
 HINGE, EDGE, OUT = 234, 368, 34            # the fold, the front edge of the flat page, and how much wider it is there
+ROW0, ROWS = 242, 10                       # the back row, and one weekday toward the viewer
 
 # seconds: the cover opens, then a loop of a day and a night, each ending with a turn of the page
 LEAD, HOPS, HOP = 1.7, 2.6, .75
@@ -20,10 +21,21 @@ DAWN = 35.4
 LOOP = DAWN + 2.2
 
 
+def base(row):
+    """Where the houses of this weekday stand."""
+    return ROW0 + row * ROWS
+
+
+def half(y):
+    """How much wider the flat page is at this height than at the fold."""
+    return OUT * (y - HINGE) / (EDGE - HINGE)
+
+
 class Season:
     """What a time of the year changes in the book. On ordinary days, which are this class itself, that is nothing."""
     words = ""                             # for the alt text
     day, dark, hero = {}, {}, {}           # colours that replace the ordinary ones
+    wait = 0                               # seconds that pass in the morning before the first tab is pulled
     longer = 0                             # seconds that its night outlasts an ordinary one
     visitor = True                         # whether something comes down at night to look at the busiest day
     flags, emblems = (), {}                # colours of the flags with the name, and the pictures that can stand on them

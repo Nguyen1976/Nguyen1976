@@ -23,7 +23,6 @@ from game.canvas import *  # noqa: E402,F403
 from game.sections import CONTACTS, MONO, QUOTES, SVG, TECH  # noqa: E402
 from stats.render import alt_text as totals, day  # noqa: E402
 
-ROW0, ROWS = 242, 10                       # the back row, and one weekday toward the viewer
 TALLEST = 84
 TABW, TABH = 57, 23
 PAPER, SHADE, RED, GILT = "#f8ecd2", "#dcc9a3", "#a5443b", "#efc677"
@@ -35,10 +34,6 @@ DAY = {"sky": ("#7fc1cb", "#cbe5d8", "#fdebc8"), "hills": ("#b7dad0", "#a3cdc6")
 DARK = {"sky": ("#111739", "#302c69", "#7a5596"), "hills": ("#4a3f83", "#40397a"), "lawn": "#2b2a5f", "page": "#21244f", "ink": "#fff0cf", "soft": "#a7abdd", "hot": "#ffcf6b",
         "rows": ("#7862ab", "#6858a2", "#584e98", "#49458c", "#3c3c7e", "#30326e", "#25295d"), "trees": ("#5c6aa0", "#4e5f97", "#41548b", "#35497d", "#2b3f6f", "#223560", "#1b2b50"),
         "best": "#e0a445", "rim": ("#cfc6ff", .5), "pane": ("#0a0d2c", .34), "cast": ("#05081f", .4), "mist": ("#ffa08a", .55)}
-
-
-def base(row):
-    return ROW0 + row * ROWS
 
 
 def spot(week, row, weeks):
@@ -128,37 +123,42 @@ def inks(day_, dark):
     return out
 
 
-def springs(dawn, loop):
+def clock(mood):
+    """When things happen in this season, in seconds since the loop began."""
+    hops, dusk, nightfall, lights, dawn = (t + mood.wait for t in (HOPS, DUSK, NIGHTFALL, LIGHTS, DAWN))
+    dawn += mood.longer
+    return types.SimpleNamespace(hops=hops, dusk=dusk, nightfall=nightfall, lights=lights, dawn=dawn, loop=dawn + LOOP - DAWN)
+
+
+def springs(when):
     """Keyframes of the folding: up with a bounce, a small hop when the tab is pulled, and flat again when the page turns."""
+    loop = when.loop
     def frames(name, up, hop, flat_):
         steps = [(0, 0, "linear")] * (up > 0) + [(up, 0, "cubic-bezier(.2,.8,.35,1)"), (up + .5, 1.1, "ease-in-out"), (up + .74, .96, "ease-in-out"), (up + .95, 1, "linear")]
         if hop:
             steps += [(hop, 1, "ease-out"), (hop + .2, 1.1, "ease-in-out"), (hop + .55, 1, "linear")]
         steps += [(flat_, 1, "ease-in"), (flat_ + .35, 0, "linear"), (loop, 0, "linear")]
         return f"@keyframes {name}{{" + "".join(f"{t / loop * 100:.2f}%{{transform:scaleY({v}){'' if e == 'linear' else ';animation-timing-function:' + e}}}" for t, v, e in steps) + "}"
-    return "".join(frames(f"d{k}", 0, HOPS + k * HOP - k * .07, DUSK) for k in range(13)) + frames("n", NIGHTFALL, None, dawn)
+    return "".join(frames(f"d{k}", 0, when.hops + k * HOP - k * .07, when.dusk) for k in range(13)) + frames("n", when.nightfall, None, when.dawn)
 
 
 # ─────────────────────────────── the pages ────────────────────────────
-def half(y):
-    """How much wider the flat page is at this height than at the fold."""
-    return OUT * (y - HINGE) / (EDGE - HINGE)
-
-
 def quad(y1, y2, color, more=0):
     """A strip across the flat page, `more` pixels wider than the paper."""
     a, b = half(y1) + more, half(y2) + more
     return f'<path fill="{color}" d="M{L - a:.1f} {y1}H{R + a:.1f}L{R + b:.1f} {y2}H{L - b:.1f}z"/>'
 
 
-def months(days, weeks, color):
-    out, seen = "", set()
+def months(days, weeks):
+    """Where the name of every month is printed: [(name, x)]."""
+    out, seen = [], set()
     for d, _ in days:
         week = (d - days[0][0]).days // 7
         if d.day <= 7 and (d.year, d.month) not in seen and week < weeks - 1:
             seen.add((d.year, d.month))
             x = spot(week, 6, weeks) + 1
-            out += fine(f"{d:%b}", x, 304, color) if x + 15 < R + half(304) else ""
+            if x + 15 < R + half(304):
+                out.append((f"{d:%b}", x))
     return out
 
 
@@ -188,9 +188,9 @@ def numbers(s, year, active, pal):
     return out
 
 
-def flat(pal, days, weeks, s, year, active):
-    """The page that lies down: the ground under the city, and a margin with the numbers."""
-    return quad(HINGE, EDGE, pal["page"]) + quad(HINGE, 302, pal["lawn"]) + f'<path fill="url(#fold)" d="M{L} {HINGE}H{R}l2 8H{L - 2}z"/>' + months(days, weeks, pal["soft"]) + numbers(s, year, active, pal)
+def flat(pal, days, weeks, s, year, active, under=""):
+    """The page that lies down: the ground under the city, and a margin with the numbers, which are printed over whatever is `under` them."""
+    return quad(HINGE, EDGE, pal["page"]) + quad(HINGE, 302, pal["lawn"]) + f'<path fill="url(#fold)" d="M{L} {HINGE}H{R}l2 8H{L - 2}z"/>' + under + "".join(fine(name, x, 304, pal["soft"]) for name, x in months(days, weeks)) + numbers(s, year, active, pal)
 
 
 def upright(pal, name, line, dress):
@@ -293,8 +293,8 @@ def build_popup(cal, s, season=""):
     year, active = sum(n for _, n in days), sum(1 for _, n in days if n)
     mood = seasons.DRESS[season]
     sunny, starry = {**DAY, **mood.day}, {**DARK, **mood.dark}
-    dawn = DAWN + mood.longer
-    loop = dawn + LOOP - DAWN
+    when = clock(mood)
+    hops, dusk, nightfall, dawn, loop = when.hops, when.dusk, when.nightfall, when.dawn, when.loop
     blocks, panes, weeks, peak = houses(days, mood)
     tl = Timeline()
     tl.total = loop
@@ -303,35 +303,38 @@ def build_popup(cal, s, season=""):
         gloom = tl.add([(t, f"opacity:{.5 - v * .5:g}", e) for t, v, e in frames], f'<path fill="#1a1030" d="{shape}"/>', ' opacity="0"')
         return tl.add([(t, f"transform:scaleY({v})", e) for t, v, e in frames], body + gloom, f' style="transform-origin:0 {HINGE}px"')
 
-    # what the season wants to know, and what it makes of it
-    full = LIGHTS + 13 * LIT + .3                                      # by then every tab has been pulled
-    sign = peak and (peak[0], min(peak[1], mood.clear), peak[2])
-    _, _, wide, x, low = label(days, sign, blocks) if peak else (0,) * 5
-    more = mood.dress(types.SimpleNamespace(
-        tl=tl, days=days, blocks=blocks, sunny=sunny, starry=starry, dawn=dawn, full=full, pulls=[LIGHTS + k * LIT for k in range(13)], hues=[hue_of(tech) for tech in TECH],
-        street=[sum(w) / len(w) for w in ([spot(week, 0, weeks) + 3 for week in range(weeks) if min(12, week * 13 // weeks) == k] for k in range(13))],
-        keep_off=peak and (min(x, sign[0]) - 3, min(low, sign[1]) - 14, max(x + wide, sign[0]) + 4, 400)))
-
-    # the day page falls over, its back is the ground of the night, and at dawn it is turned back again
-    day_sky = turn(upright(sunny, "d", " ".join(QUOTES[0]), more.get("day", {})) + f'<path fill="#fff8e6" d="M{L} {TOP}H{R}v1H{L}z"/>', f"M{L} {TOP}H{R}V{HINGE}H{L}z", [(0, 1, "linear"), (DUSK + 1.3, 1, "ease-in"), (DUSK + 1.75, 0, "linear"), (dawn + 1.7, 0, "ease-out"), (dawn + 2.1, 1, "linear")])
-    night_ground = turn(flat(starry, days, weeks, s, year, active), f"M{L} {HINGE}H{R}L{R + OUT} {EDGE}H{L - OUT}z", [(0, 0, "linear"), (DUSK + 1.75, 0, "ease-out"), (DUSK + 2.1, 1, "linear"), (dawn + 1.3, 1, "ease-in"), (dawn + 1.7, 0, "linear")]).replace('class="t ', 'class="late t ')
-
-    # pulling a tab makes its four weeks hop by day and lights them by night
-    tabs, rnd = "", _rng("lights")
-    lights = [[], *([] for _ in range(13))]
+    # the windows that will shine: a few as soon as it is dark, and the others with the tab of their four weeks
+    lights, rnd = [[], *([] for _ in range(13))], _rng("lights")
     for k, cells in enumerate(panes):
         for c in cells:
             luck = next(rnd)
             if luck < .56:
                 lights[0 if luck < .06 else k + 1].append(c)
-    glow = during(NIGHTFALL + 1.5, dawn, f'<path fill="#ffd98a" d="{area(lights[0])}"/>') if lights[0] else ""
+
+    # what the season wants to know, and what it makes of it
+    full = when.lights + 13 * LIT + .3                                 # by then every tab has been pulled
+    sign = peak and (peak[0], min(peak[1], mood.clear), peak[2])
+    _, _, wide, x, low = label(days, sign, blocks) if peak else (0,) * 5
+    more = mood.dress(types.SimpleNamespace(
+        tl=tl, days=days, blocks=blocks, lights=lights, months=months(days, weeks), sunny=sunny, starry=starry, when=when, dawn=dawn, full=full, pulls=[when.lights + k * LIT for k in range(13)], hues=[hue_of(tech) for tech in TECH],
+        street=[sum(w) / len(w) for w in ([spot(week, 0, weeks) + 3 for week in range(weeks) if min(12, week * 13 // weeks) == k] for k in range(13))],
+        keep_off=peak and (min(x, sign[0]) - 3, min(low, sign[1]) - 14, max(x + wide, sign[0]) + 4, 400)))
+
+    floor = more.get("floor", {})
+    # the day page falls over, its back is the ground of the night, and at dawn it is turned back again
+    day_sky = turn(upright(sunny, "d", " ".join(QUOTES[0]), more.get("day", {})) + f'<path fill="#fff8e6" d="M{L} {TOP}H{R}v1H{L}z"/>', f"M{L} {TOP}H{R}V{HINGE}H{L}z", [(0, 1, "linear"), (dusk + 1.3, 1, "ease-in"), (dusk + 1.75, 0, "linear"), (dawn + 1.7, 0, "ease-out"), (dawn + 2.1, 1, "linear")])
+    night_ground = turn(flat(starry, days, weeks, s, year, active, floor.get("night", "")), f"M{L} {HINGE}H{R}L{R + OUT} {EDGE}H{L - OUT}z", [(0, 0, "linear"), (dusk + 1.75, 0, "ease-out"), (dusk + 2.1, 1, "linear"), (dawn + 1.3, 1, "ease-in"), (dawn + 1.7, 0, "linear")]).replace('class="t ', 'class="late t ')
+
+    # pulling a tab makes its four weeks hop by day and lights them by night
+    tabs = ""
+    glow = during(nightfall + 1.5, dawn, f'<path fill="#ffd98a" d="{area(lights[0])}"/>') if lights[0] else ""
     for k in range(13):
         away = -3 if k < 6 else 3
-        a, b, c = HOPS + k * HOP, LIGHTS + k * LIT, full + k * .05
+        a, b, c = hops + k * HOP, when.lights + k * LIT, full + k * .05
         beats = [(0, 0, "linear"), (a, 0, "ease-out"), (a + .2, 1, "linear"), (a + .5, 1, "ease-in-out"), (a + .9, 0, "linear"), (b, 0, "ease-out"), (b + .2, 1, "linear"), (b + .8, 1, "ease-in-out"), (b + 1.25, 0, "linear"),
                  (c, 0, "ease-out"), (c + .3, 1, "linear"), (dawn - .4, 1, "ease-in-out"), (dawn, 0, "linear")]
         on = tl.add([(t, f"opacity:{v}", e) for t, v, e in beats], tab(k, "on")).replace('class="t ', 'class="on t ')
-        dark = tl.add([(0, "opacity:0", "linear"), (DUSK + 1.2, "opacity:0", "ease-in-out"), (DUSK + 2.6, "opacity:.55", "linear"), (dawn + .9, "opacity:.55", "ease-in-out"), (dawn + 2.1, "opacity:0", "linear")], tab(k, "dark"), ' opacity="0"')
+        dark = tl.add([(0, "opacity:0", "linear"), (dusk + 1.2, "opacity:0", "ease-in-out"), (dusk + 2.6, "opacity:.55", "linear"), (dawn + .9, "opacity:.55", "ease-in-out"), (dawn + 2.1, "opacity:0", "linear")], tab(k, "dark"), ' opacity="0"')
         pull = tl.add([(t, f"transform:translateX({v * away}px)", e) for t, v, e in beats], tab(k, "idle") + dark + on)
         tabs += f'<g class="tab" style="--x:{-away * 14}px;animation-delay:{1.75 + k * .045:.3f}s">{pull}</g>'
         if lights[k + 1]:
@@ -342,9 +345,9 @@ def build_popup(cal, s, season=""):
     flags = visitor = ""
     if peak:
         px, py, part = peak
-        flags = during(1.7, DUSK, best_day(days, sign, sunny, blocks, py), .25, 1) + during(NIGHTFALL + 1.9, dawn, best_day(days, sign, starry, blocks, py), .25)
+        flags = during(1.7, dusk, best_day(days, sign, sunny, blocks, py), .25, 1) + during(nightfall + 1.9, dawn, best_day(days, sign, starry, blocks, py), .25)
     if peak and mood.visitor:
-        there, gap = LIGHTS + part * LIT, 20
+        there, gap = when.lights + part * LIT, 20
         up, down = move(px - 7, -40), move(px - 7, py - 36)
         beam = "".join(f"M{5 - r // 4} {5 + r}h{5 + 2 * (r // 4)}v1h-{5 + 2 * (r // 4)}z" for r in range(gap))
         ship = tl.show([(there + .3, there + 4)], f'<path fill="url(#ufo)" d="{beam}"/>') + '<path fill="#e8d6b0" opacity=".7" d="M7.2-300h.6V0h-.6z"/>' + draw(outline(stamp(UFO, UFO_COLORS), "#fff6e2"))
@@ -358,13 +361,13 @@ def build_popup(cal, s, season=""):
         turned = tl, mood, more["greeting"], more["turned"], dawn + .7
     grain = "".join(f'<path fill="#3b2018" opacity=".13" d="M{x} {y}h{w}v1h-{w}z"/>' for x, y, w in ((0, 246, 40), (430, 259, 50), (0, 291, 30), (452, 316, 28), (0, 347, 22), (60, 389, 120), (250, 394, 150), (0, 383, 50), (420, 385, 60)))
     room = (f'<rect width="{W}" height="225" fill="url(#wall)"/><rect y="224" width="{W}" height="{H - 222}" fill="url(#desk)"/><rect y="224" width="{W}" height="1" fill="#c08a5c"/>{grain}'
-            f'<rect width="{W}" height="{H}" fill="url(#lamp)"/>' + tl.add([(0, "opacity:0", "linear"), (DUSK + 1.2, "opacity:0", "ease-in-out"), (DUSK + 2.6, "opacity:1", "linear"), (dawn + .9, "opacity:1", "ease-in-out"), (dawn + 2.1, "opacity:0", "linear")],
+            f'<rect width="{W}" height="{H}" fill="url(#lamp)"/>' + tl.add([(0, "opacity:0", "linear"), (dusk + 1.2, "opacity:0", "ease-in-out"), (dusk + 2.6, "opacity:1", "linear"), (dawn + .9, "opacity:1", "ease-in-out"), (dawn + 2.1, "opacity:0", "linear")],
                                                                                 f'<rect width="{W}" height="{H}" fill="url(#dim)"/>', ' opacity="0"') + f'<ellipse cx="{CX}" cy="{EDGE + 7}" rx="236" ry="15" fill="#1d0f12" opacity=".32"/>')
     back = (f'<rect x="{L - 5}" y="{TOP - 5}" width="{R - L + 10}" height="{HINGE - TOP + 5}" fill="{RED}"/><rect x="{L - 5}" y="{TOP - 5}" width="{R - L + 10}" height="1" fill="#d0705f"/>'
             f'<rect x="{L - 2}" y="{TOP - 2}" width="{R - L + 4}" height="{HINGE - TOP + 2}" fill="{SHADE}"/>')
     block = quad(HINGE, EDGE + 11, RED, 4) + quad(EDGE, EDGE + 8, SHADE) + "".join(quad(EDGE + k, EDGE + k + 1, "#b9a27c") for k in (2, 4, 6))
     tails = "".join(ribbon(i * 96 + 48, EDGE + 9, H + 2, cloth(color)) for i, (_, _, color, _) in enumerate(CONTACTS))
-    scene = (room + tails + tabs + f'<g class="stand">{back}{upright(starry, "n", " ".join(QUOTES[1]), more.get("night", {}))}{day_sky}</g>' + block + flat(sunny, days, weeks, s, year, active) + night_ground
+    scene = (room + tails + tabs + f'<g class="stand">{back}{upright(starry, "n", " ".join(QUOTES[1]), more.get("night", {}))}{day_sky}</g>' + block + flat(sunny, days, weeks, s, year, active, floor.get("day", "")) + night_ground
              + more.get("ground", "") + "".join(skyline(blocks, name, more.get("roofs", {}).get(name, {})) for name in "dn") + glow + flags + visitor + more.get("air", "") + f'<g class="cover">{cover(days)}</g><g class="crew"><g class="nod">{cheer}</g></g>' + bunting(turned))
 
     grad = lambda i, *stops: f'<linearGradient id="{i}" x1="0" y1="0" x2="0" y2="1">' + "".join(f'<stop offset="{o}" stop-color="{c}"' + (f' stop-opacity="{a[0]}"' if a else "") + "/>" for o, c, *a in stops) + "</linearGradient>"
@@ -376,10 +379,10 @@ def build_popup(cal, s, season=""):
     pct = lambda t: f"{t / loop * 100:.2f}%"
     swing = lambda name, a, b, r: f".{name}{{animation-name:{name}}}@keyframes {name}{{0%,{pct(a)}{{transform:rotate({-r}deg)}}{pct(b)}{{transform:rotate({r}deg)}}{pct(b + .02)},100%{{transform:rotate({-r}deg)}}}}"
     css = (f".t{{animation-duration:{loop}s;animation-iteration-count:infinite;animation-timing-function:linear;animation-fill-mode:both;animation-delay:{LEAD}s}}"
-           f".pop{{animation-duration:{loop}s;animation-iteration-count:infinite;animation-timing-function:linear;animation-fill-mode:both}}" + springs(dawn, loop) + inks(sunny, starry)
-           + f".dm{{animation-name:dm}}@keyframes dm{{0%,{pct(1.2)}{{opacity:0}}{pct(2.2)},{pct(DUSK - .3)}{{opacity:1}}{pct(DUSK)},100%{{opacity:0}}}}"
-           + f".nm{{opacity:0;animation-name:nm}}@keyframes nm{{0%,{pct(NIGHTFALL + 1.3)}{{opacity:0}}{pct(LIGHTS)}{{opacity:.3}}{pct(LIGHTS + 13 * LIT + .6)},{pct(dawn - .4)}{{opacity:1}}{pct(dawn)},100%{{opacity:0}}}}"
-           + swing("darc", 0, DUSK + 1.76, 32) + swing("narc", DUSK, dawn + 2.12, 30)
+           f".pop{{animation-duration:{loop}s;animation-iteration-count:infinite;animation-timing-function:linear;animation-fill-mode:both}}" + springs(when) + inks(sunny, starry)
+           + f".dm{{animation-name:dm}}@keyframes dm{{0%,{pct(1.2)}{{opacity:0}}{pct(2.2)},{pct(dusk - .3)}{{opacity:1}}{pct(dusk)},100%{{opacity:0}}}}"
+           + f".nm{{opacity:0;animation-name:nm}}@keyframes nm{{0%,{pct(nightfall + 1.3)}{{opacity:0}}{pct(when.lights)}{{opacity:.3}}{pct(when.lights + 13 * LIT + .6)},{pct(dawn - .4)}{{opacity:1}}{pct(dawn)},100%{{opacity:0}}}}"
+           + swing("darc", 0, dusk + 1.76, 32) + swing("narc", dusk, dawn + 2.12, 30)
            # the opening: the cover lifts to the fold, the far page rises from there, the tabs slide out
            + ".cover{opacity:0;transform-origin:0 " + f"{HINGE}px;animation:cover 1.25s linear}}@keyframes cover{{0%,52%{{opacity:1;transform:scaleY(1);animation-timing-function:ease-in}}99%{{opacity:1;transform:scaleY(0)}}100%{{opacity:0;transform:scaleY(0)}}}}"
            + f".stand{{transform-origin:0 {HINGE}px;animation:stand .6s cubic-bezier(.2,.9,.35,1.12) 1.22s both}}@keyframes stand{{from{{transform:scaleY(0)}}}}"
