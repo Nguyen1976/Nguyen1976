@@ -1,10 +1,11 @@
-"""Which season the pop-up book is in. Tết and Trung thu, the Mid-Autumn Festival, follow the moon; Christmas has a date of its own, winter lasts from December until Tết, spring from Tết until the end of May, and summer has three months."""
+"""Which season the pop-up book is in. Tết and Trung thu, the Mid-Autumn Festival, follow the moon; Christmas has a date of its own, winter lasts from December until Tết, spring from Tết until the end of May, and summer and autumn have three months each. So every day has a season, and the plain book is only what they all start from."""
 import datetime
 import math
 import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from game.autumn import Autumn  # noqa: E402
 from game.book import Season  # noqa: E402
 from game.midautumn import MidAutumn  # noqa: E402
 from game.noel import Noel  # noqa: E402
@@ -14,7 +15,7 @@ from game.tet import Tet  # noqa: E402
 from game.winter import Winter  # noqa: E402
 
 HANOI = datetime.timedelta(hours=7)
-DRESS = {"": Season(), "tet": Tet(), "spring": Spring(), "summer": Summer(), "midautumn": MidAutumn(), "noel": Noel(), "winter": Winter()}
+DRESS = {"": Season(), "tet": Tet(), "spring": Spring(), "summer": Summer(), "midautumn": MidAutumn(), "autumn": Autumn(), "noel": Noel(), "winter": Winter()}
 
 
 def new_moon(k):
@@ -49,11 +50,11 @@ def mid_autumn(year):
 
 
 def season(today):
-    """It is Tết from the day the Kitchen Gods leave, a week before, to the tenth of the first month; spring follows until the end of May, and then summer, which is June, July and August; lanterns are out from ten days before
-    the full moon to two days after, and in some years that cuts the summer short; winter is from December until Tết, with Christmas in between, from 12 to 26 December."""
+    """It is Tết from the day the Kitchen Gods leave, a week before, to the tenth of the first month; spring follows until the end of May, then come summer, which is June, July and August, and autumn until the end of November;
+    lanterns are out from ten days before the full moon to two days after, and in some years that cuts the summer short; winter is from December until Tết, with Christmas in between, from 12 to 26 December."""
     if today.month == 12:
         return "noel" if 12 <= today.day <= 26 else "winter"
     since = (today - tet(today.year)).days
     if since <= 9:
         return "tet" if since >= -7 else "winter"
-    return "midautumn" if -10 <= (today - mid_autumn(today.year)).days <= 2 else "spring" if today.month <= 5 else "summer" if today.month <= 8 else ""
+    return "midautumn" if -10 <= (today - mid_autumn(today.year)).days <= 2 else "spring" if today.month <= 5 else "summer" if today.month <= 8 else "autumn"
