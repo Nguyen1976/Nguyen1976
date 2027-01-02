@@ -1,0 +1,107 @@
+"""The pop-up book itself: its measurements, its timing, the paper things in its sky, and what a season may change."""
+import math
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from pixel import *  # noqa: E402,F403
+from pixel import _rng  # noqa: E402
+from game.canvas import *  # noqa: E402,F403
+
+W, H, CX = 480, 398, 240
+L, R, TOP = 68, 412, 56                    # the page that stands up
+HINGE, EDGE, OUT = 234, 368, 34            # the fold, the front edge of the flat page, and how much wider it is there
+
+# seconds: the cover opens, then a loop of a day and a night, each ending with a turn of the page
+LEAD, HOPS, HOP = 1.7, 2.6, .75
+DUSK = 13.2
+NIGHTFALL, LIGHTS, LIT = DUSK + 2, DUSK + 4.4, 1.05
+DAWN = 35.4
+LOOP = DAWN + 2.2
+
+
+class Season:
+    """What a time of the year changes in the book. On ordinary days, which are this class itself, that is nothing."""
+    words = ""                             # for the alt text
+    day, dark, hero = {}, {}, {}           # colours that replace the ordinary ones
+    longer = 0                             # seconds that its night outlasts an ordinary one
+    visitor = True                         # whether something comes down at night to look at the busiest day
+    flags, emblems = (), {}                # colours of the flags with the name, and the pictures that can stand on them
+    clear = H                              # the sign on the busiest day is kept above this line
+
+    def dress(self, b):
+        """Everything the season adds, by the place where it goes; `b` holds what it may want to know about this book."""
+        return {}
+
+
+# ─────────────────────────────── in the sky ───────────────────────────
+def sun():
+    rays = set()
+    for k in range(8):
+        c, n = math.cos(k * math.pi / 4), math.sin(k * math.pi / 4)
+        rays |= poly(*((c * r - n * q, n * r + c * q) for r, q in ((11, -4), (18.5, 0), (11, 4))))
+    return draw(paint(paint({c: "#ef8455" for c in rays}, disc(0, 0, 11.5), "#f7b13c"), disc(-.5, -.5, 9), "#ffca62"))
+
+
+def moon():
+    full = disc(0, 0, 12)
+    pix = {c: "#ffe9c4" for c in full}
+    for m in ((-4, -3, 2.4), (3.5, 3, 3), (-3, 5, 1.5), (5, -5, 1.4)):
+        paint(pix, disc(*m) & full, "#eccb9c")
+    return draw(pix)
+
+
+def arc(name, pal, body):
+    """Sun and moon travel on a paper arm that turns on the fold."""
+    return f'<g class="t {name}arc" style="transform-origin:{CX}px 262px"><path fill="{pal["ink"]}" opacity=".22" d="M{CX - .4} 138h.8V{HINGE}h-.8z"/>{at(CX, 130, body)}</g>'
+
+
+def cloud(x, y, *puffs):
+    """A paper cloud on a thread."""
+    cells = set().union(*(disc(*p) for p in puffs))
+    pix = paint({c: "#fffaf0" for c in cells}, {(a, b) for a, b in cells if (a, b + 1) not in cells}, "#dfe6dc")
+    return at(x, y, f'<g class="sway"><path fill="#fff" opacity=".6" d="M0 {TOP - y}h.6V-4h-.6z"/><path fill="#3f6f7a" opacity=".16" d="{area({(a + 2, b + 2) for a, b in cells})}"/>{draw(pix)}</g>')
+
+
+def clouds():
+    return cloud(97, 112, (0, 0, 9, 5), (-9, 2, 7, 4), (10, 2, 9, 4)), cloud(379, 126, (2, 0, 8, 5), (-7, 2, 8, 3.5), (12, 2, 6, 3))
+
+
+def star(x, y, k):
+    pix = {(0, a): "#ffe7ae" for a in range(-k, k + 1)} | {(a, 0): "#ffe7ae" for a in range(-k, k + 1)} | {(0, 0): "#ffffff"}
+    return at(x, y, f'<g class="sway"><path fill="#c9b8ff" opacity=".35" d="M.2 {TOP - y}h.6V{-k}h-.6z"/>{draw(pix)}</g>')
+
+
+def stars():
+    """Stars on threads that stay clear of the quote, which takes up 98 to 382 in the widest font."""
+    return star(77, 100, 3) + star(90, 124, 2), star(390, 118, 2) + star(403, 96, 3)
+
+
+def ridges():
+    """Two ranges of steep limestone hills, each cut from one sheet."""
+    out = []
+    for seed, low, high in (("ridge0", 226, 176), ("ridge1", 232, 192)):
+        rnd, tops, x = _rng(seed), [low] * (R - L), -10
+        while x < R - L + 10:
+            h, w = (low - high) * (.35 + .65 * next(rnd)), 12 + 16 * next(rnd)
+            for a in range(max(0, round(x - w)), min(R - L, round(x + w) + 1)):
+                tops[a] = min(tops[a], round(low - h * max(0, 1 - ((a - x) / w) ** 2) ** .625))
+            x += w * (.9 + .9 * next(rnd))
+        out.append(f"M{L} {HINGE}V{tops[0]}" + "".join(f"H{L + x}V{tops[x]}" for x in range(1, R - L) if tops[x] != tops[x - 1]) + f"H{R}V{HINGE}z")
+    return out
+
+
+def hills(name, pal):
+    return "".join(f'<path fill="{mix(color, "#ffffff", .35 if name == "d" else .18)}" d="{d}" transform="translate(0 -1)"/><path fill="{color}" d="{d}"/>' for color, d in zip(pal["hills"], ridges()))
+
+
+# ─────────────────────────────── for the seasons ──────────────────────
+def carry(hue):
+    """The colour of a technology, lifted until it shines at night."""
+    glow = sum(int(hue[i:i + 2], 16) * f for i, f in ((1, .3), (3, .59), (5, .11)))
+    return mix(hue, "#ffffff", max(.1, min(.5, (165 - glow) / 190)))
+
+
+def light(name, hue, a):
+    """The light around something that shines in this colour."""
+    return f'<radialGradient id="{name}"><stop offset="0" stop-color="{mix(hue, "#ffffff", .35)}" stop-opacity="{a}"/><stop offset=".35" stop-color="{hue}" stop-opacity="{a * .42:.2f}"/><stop offset="1" stop-color="{hue}" stop-opacity="0"/></radialGradient>'
