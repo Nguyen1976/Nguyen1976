@@ -47,7 +47,7 @@ def spot(week, row, weeks):
 
 
 # ─────────────────────────────── the city ─────────────────────────────
-def houses(days, blossom=False):
+def houses(days, mood):
     """The year in paper: {(weekday, part): {pixel: kind}}, where a part is four weeks, one thirteenth of the year."""
     start, counts = days[0][0], [n for _, n in days]
     weeks = (days[-1][0] - start).days // 7 + 1
@@ -61,9 +61,7 @@ def houses(days, blossom=False):
         x, y, pix, luck = spot(week, row, weeks), base(row), blocks.setdefault((row, part), {}), next(rnd)
         wide = spot(week + 1, row, weeks) - x
         if not n:                                                      # a day off is a tree
-            pix.update({(x + 3, y - 1): "k", (x + 3, y - 2): "k"})
-            crown = disc(x + 3.5, y - 5, 2.6, 3) if luck < .6 or blossom else disc(x + 3.5, y - 6, 1.7, 4.2)
-            pix.update({c: "h" if blossom and (c[0] * 2 + c[1] * 3 + week) % 7 == 0 else "v" for c in crown})
+            pix.update(mood.tree(x + 3, y, week, luck))
             continue
         h, level = 6 + round((TALLEST - 6) * (math.sqrt(n / top) ** bend if usual < 1 or i == best else .3)), 5 if i == best else 1 + sum(n > t for t in lv)
         roof, gable = y - h, level < 3 and luck < .55
@@ -91,6 +89,7 @@ def houses(days, blossom=False):
                 panes[key_[1]].append(c)
             else:                                                      # a window that other houses hide is never drawn
                 pix[c] = "a" if (c[0] - 1, c[1]) in gold else "b"
+        pix.update({c: mood.wall(*c) for c, kind in pix.items() if kind == "a"})
     return blocks, panes, weeks, peak
 
 
@@ -104,8 +103,8 @@ def sheet(pix):
             + (f'<path class="w" d="{area(glass)}"/>' if glass else ""))
 
 
-def skyline(blocks, name):
-    """Seven sheets from back to front with a little mist between them. The night reuses the shapes of the day."""
+def skyline(blocks, name, roofs):
+    """Seven sheets from back to front with a little mist between them. The night reuses the shapes of the day; `roofs` holds what lies on some blocks."""
     out = ""
     for row in range(7):
         parts = ""
@@ -113,7 +112,7 @@ def skyline(blocks, name):
             if (row, part) in blocks:
                 body = f'<g id="h{row}-{part}">{sheet(blocks[row, part])}</g>' if name == "d" else f'<use href="#h{row}-{part}"/>'
                 anim = f"{name}{part if name == 'd' else ''}"
-                parts += f'<g class="pop" style="transform-origin:0 {base(row)}px;animation-name:{anim};animation-delay:{LEAD + part * .07 + row * .045:.3f}s">{body}</g>'
+                parts += f'<g class="pop" style="transform-origin:0 {base(row)}px;animation-name:{anim};animation-delay:{LEAD + part * .07 + row * .045:.3f}s">{body}{roofs.get((row, part), "")}</g>'
         out += (f'<ellipse class="t {name}m" cx="{CX}" cy="{base(row) - 8 if name == "d" else base(row) - 2}" rx="{176 + row * 4}" ry="{15 if name == "d" else 22}" fill="url(#{name}mist)"/>' if row else "") + f'<g class="{name}{row}">{parts}</g>'
     return f'<g class="{"day" if name == "d" else "night"}">{out}</g>'
 
@@ -296,7 +295,7 @@ def build_popup(cal, s, season=""):
     sunny, starry = {**DAY, **mood.day}, {**DARK, **mood.dark}
     dawn = DAWN + mood.longer
     loop = dawn + LOOP - DAWN
-    blocks, panes, weeks, peak = houses(days, "bloom" in sunny)
+    blocks, panes, weeks, peak = houses(days, mood)
     tl = Timeline()
     tl.total = loop
     during = lambda a, b, body, soft=.35, base_=0: tl.add([(0, "opacity:0", "linear"), (a, "opacity:0", "linear"), (a + soft, "opacity:1", "linear"), (b - soft, "opacity:1", "linear"), (b, "opacity:0", "linear")], body, f' opacity="{base_}"')
@@ -366,7 +365,7 @@ def build_popup(cal, s, season=""):
     block = quad(HINGE, EDGE + 11, RED, 4) + quad(EDGE, EDGE + 8, SHADE) + "".join(quad(EDGE + k, EDGE + k + 1, "#b9a27c") for k in (2, 4, 6))
     tails = "".join(ribbon(i * 96 + 48, EDGE + 9, H + 2, cloth(color)) for i, (_, _, color, _) in enumerate(CONTACTS))
     scene = (room + tails + tabs + f'<g class="stand">{back}{upright(starry, "n", " ".join(QUOTES[1]), more.get("night", {}))}{day_sky}</g>' + block + flat(sunny, days, weeks, s, year, active) + night_ground
-             + more.get("ground", "") + skyline(blocks, "d") + skyline(blocks, "n") + glow + flags + visitor + more.get("air", "") + f'<g class="cover">{cover(days)}</g><g class="crew"><g class="nod">{cheer}</g></g>' + bunting(turned))
+             + more.get("ground", "") + "".join(skyline(blocks, name, more.get("roofs", {}).get(name, {})) for name in "dn") + glow + flags + visitor + more.get("air", "") + f'<g class="cover">{cover(days)}</g><g class="crew"><g class="nod">{cheer}</g></g>' + bunting(turned))
 
     grad = lambda i, *stops: f'<linearGradient id="{i}" x1="0" y1="0" x2="0" y2="1">' + "".join(f'<stop offset="{o}" stop-color="{c}"' + (f' stop-opacity="{a[0]}"' if a else "") + "/>" for o, c, *a in stops) + "</linearGradient>"
     glow_ = lambda i, c, a, more="": f'<radialGradient id="{i}"{more}><stop offset="0" stop-color="{c}" stop-opacity="{a}"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient>'

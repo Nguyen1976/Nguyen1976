@@ -29,6 +29,16 @@ class Season:
     flags, emblems = (), {}                # colours of the flags with the name, and the pictures that can stand on them
     clear = H                              # the sign on the busiest day is kept above this line
 
+    def tree(self, x, y, week, luck):
+        """A day off, which is a tree standing on (x, y), as {pixel: kind}; it blossoms if the season has a colour for that."""
+        blossom = "bloom" in self.day
+        crown = disc(x + .5, y - 5, 2.6, 3) if luck < .6 or blossom else disc(x + .5, y - 6, 1.7, 4.2)
+        return {(x, y - 1): "k", (x, y - 2): "k", **{c: "h" if blossom and (c[0] * 2 + c[1] * 3 + week) % 7 == 0 else "v" for c in crown}}
+
+    def wall(self, x, y):
+        """The kind of paper at this pixel of the house of the busiest day."""
+        return "a"
+
     def dress(self, b):
         """Everything the season adds, by the place where it goes; `b` holds what it may want to know about this book."""
         return {}
@@ -77,8 +87,8 @@ def stars():
     return star(77, 100, 3) + star(90, 124, 2), star(390, 118, 2) + star(403, 96, 3)
 
 
-def ridges():
-    """Two ranges of steep limestone hills, each cut from one sheet."""
+def crests():
+    """The height of two ranges of steep limestone hills, for every x of the page."""
     out = []
     for seed, low, high in (("ridge0", 226, 176), ("ridge1", 232, 192)):
         rnd, tops, x = _rng(seed), [low] * (R - L), -10
@@ -87,8 +97,13 @@ def ridges():
             for a in range(max(0, round(x - w)), min(R - L, round(x + w) + 1)):
                 tops[a] = min(tops[a], round(low - h * max(0, 1 - ((a - x) / w) ** 2) ** .625))
             x += w * (.9 + .9 * next(rnd))
-        out.append(f"M{L} {HINGE}V{tops[0]}" + "".join(f"H{L + x}V{tops[x]}" for x in range(1, R - L) if tops[x] != tops[x - 1]) + f"H{R}V{HINGE}z")
+        out.append(tops)
     return out
+
+
+def ridges():
+    """Both ranges, each cut from one sheet."""
+    return [f"M{L} {HINGE}V{tops[0]}" + "".join(f"H{L + x}V{tops[x]}" for x in range(1, R - L) if tops[x] != tops[x - 1]) + f"H{R}V{HINGE}z" for tops in crests()]
 
 
 def hills(name, pal):
@@ -100,6 +115,30 @@ def carry(hue):
     """The colour of a technology, lifted until it shines at night."""
     glow = sum(int(hue[i:i + 2], 16) * f for i, f in ((1, .3), (3, .59), (5, .11)))
     return mix(hue, "#ffffff", max(.1, min(.5, (165 - glow) / 190)))
+
+
+def line(a, b):
+    """A crooked row of pixels from a to b."""
+    n = max(1, round(max(abs(b[0] - a[0]), abs(b[1] - a[1]))))
+    return {(math.floor(a[0] + (b[0] - a[0]) * i / n), math.floor(a[1] + (b[1] - a[1]) * i / n)) for i in range(n + 1)}
+
+
+def corners(r, inner=.4):
+    """The ten corners of a five-pointed star around the middle of the pixel (0, 0), from the top on, clockwise."""
+    return [(.5 + (inner if k % 2 else 1) * r * math.sin(math.pi * k / 5), .5 - (inner if k % 2 else 1) * r * math.cos(math.pi * k / 5)) for k in range(10)]
+
+
+def point(k, pts, bright, dark):
+    """One point of a star, folded along the middle."""
+    return {**{c: bright for c in poly((.5, .5), pts[2 * k - 1], pts[2 * k])}, **{c: dark for c in poly((.5, .5), pts[2 * k], pts[2 * k + 1])}}
+
+
+def kind(loop, name, zero, steps, gone):
+    """Keyframes that all pieces of a kind share, each with its own delay: from `zero` through the steps, and back unseen after `gone` seconds."""
+    pct = lambda t: f"{t / loop * 100:.3f}%"
+    *early, one = steps
+    return (f".{name}{{animation-name:{name}}}@keyframes {name}{{0%{{{zero};animation-timing-function:ease-out}}" + "".join(f"{pct(t)}{{{state};animation-timing-function:ease-in-out}}" for t, state in early)
+            + f"{pct(one[0])}{{{one[1]}}}{pct(gone)}{{{one[1]};animation-timing-function:step-end}}{pct(gone + .1)},100%{{{zero}}}}}")
 
 
 def light(name, hue, a):

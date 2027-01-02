@@ -42,22 +42,6 @@ TREE_DARK = {"leaf": "#4b5f97", "lit": "#6a80b4", "deep": "#35457c", "wood": "#5
 
 
 # ─────────────────────────────── the pieces ───────────────────────────
-def line(a, b):
-    """A crooked row of pixels from a to b."""
-    n = max(1, round(max(abs(b[0] - a[0]), abs(b[1] - a[1]))))
-    return {(math.floor(a[0] + (b[0] - a[0]) * i / n), math.floor(a[1] + (b[1] - a[1]) * i / n)) for i in range(n + 1)}
-
-
-def corners(r, inner=.4):
-    """The ten corners of a five-pointed star around the middle of the pixel (0, 0), from the top on, clockwise."""
-    return [(.5 + (inner if k % 2 else 1) * r * math.sin(math.pi * k / 5), .5 - (inner if k % 2 else 1) * r * math.cos(math.pi * k / 5)) for k in range(10)]
-
-
-def point(k, pts, bright, dark):
-    """One point of a star, folded along the middle."""
-    return {**{c: bright for c in poly((.5, .5), pts[2 * k - 1], pts[2 * k])}, **{c: dark for c in poly((.5, .5), pts[2 * k], pts[2 * k + 1])}}
-
-
 def star_lantern(lit=False):
     """A star lantern around (0, 0) as the pieces it is made of: [(second, how it comes, the point it grows from, its pixels)]."""
     bright, dark, fold, rim, heart = ("#ff8350", "#e8452f", "#ffe3a0", "#ffd36b", "#fff6d6") if lit else ("#ee5f42", "#c93d2f", "#f6c26b", "#dfa53e", "#ffd98a")
@@ -200,14 +184,9 @@ def defs(hues):
 
 
 def css(loop, day_gone, night_gone):
-    """Keyframes that all pieces of a kind share, each with its own delay. `*_gone`: seconds after which a piece is reset, unseen."""
-    pct = lambda t: f"{t / loop * 100:.3f}%"
-    def kind(name, zero, steps, gone):
-        *early, one = steps
-        return (f".{name}{{animation-name:{name}}}@keyframes {name}{{0%{{{zero};animation-timing-function:ease-out}}" + "".join(f"{pct(t)}{{{state};animation-timing-function:ease-in-out}}" for t, state in early)
-                + f"{pct(one[0])}{{{one[1]}}}{pct(gone)}{{{one[1]};animation-timing-function:step-end}}{pct(gone + .1)},100%{{{zero}}}}}")
-    return (kind("gd", "transform:scale(0)", [(.45, "transform:scale(1)")], day_gone) + kind("od", "transform:scale(0)", [(.25, "transform:scale(1.14)"), (.45, "transform:scale(1)")], day_gone)
-            + kind("hd", "transform:scaleY(0)", [(.3, "transform:scaleY(1.2)"), (.55, "transform:scaleY(1)")], day_gone) + kind("lit", "opacity:0", [(.3, "opacity:1")], night_gone)
+    """How the pieces move. `*_gone`: seconds after which a piece is reset, unseen."""
+    return (kind(loop, "gd", "transform:scale(0)", [(.45, "transform:scale(1)")], day_gone) + kind(loop, "od", "transform:scale(0)", [(.25, "transform:scale(1.14)"), (.45, "transform:scale(1)")], day_gone)
+            + kind(loop, "hd", "transform:scaleY(0)", [(.3, "transform:scaleY(1.2)"), (.55, "transform:scaleY(1)")], day_gone) + kind(loop, "lit", "opacity:0", [(.3, "opacity:1")], night_gone)
             + f".dangle{{transform-origin:.5px {TOP - LAMP[1]}px;animation:dangle 6s ease-in-out infinite}}@keyframes dangle{{0%,100%{{transform:rotate(-2deg)}}50%{{transform:rotate(2deg)}}}}"
             + ".swing{transform-origin:.5px 0;animation:swing 1.9s ease-in-out infinite}@keyframes swing{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}"
             + ".s0,.s1{animation:step .56s step-end infinite}.s1{opacity:0;animation-delay:-.28s}@keyframes step{0%{opacity:1}50%,100%{opacity:0}}")

@@ -1,4 +1,4 @@
-"""Which season the pop-up book is in. Both of the seasons it knows follow the moon: Tết and Trung thu, the Mid-Autumn Festival."""
+"""Which season the pop-up book is in. Tết and Trung thu, the Mid-Autumn Festival, follow the moon; Christmas has a date of its own."""
 import datetime
 import math
 import pathlib
@@ -7,10 +7,11 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from game.book import Season  # noqa: E402
 from game.midautumn import MidAutumn  # noqa: E402
+from game.noel import Noel  # noqa: E402
 from game.tet import Tet  # noqa: E402
 
 HANOI = datetime.timedelta(hours=7)
-DRESS = {"": Season(), "tet": Tet(), "midautumn": MidAutumn()}
+DRESS = {"": Season(), "tet": Tet(), "midautumn": MidAutumn(), "noel": Noel()}
 
 
 def new_moon(k):
@@ -45,5 +46,7 @@ def mid_autumn(year):
 
 
 def season(today):
-    """It is Tết from the day the Kitchen Gods leave, a week before, to the tenth of the first month; lanterns are out from ten days before the full moon to two days after."""
+    """It is Tết from the day the Kitchen Gods leave, a week before, to the tenth of the first month; lanterns are out from ten days before the full moon to two days after; Christmas is from 12 to 26 December."""
+    if today.month == 12 and 12 <= today.day <= 26:
+        return "noel"
     return "tet" if -7 <= (today - tet(today.year)).days <= 9 else "midautumn" if -10 <= (today - mid_autumn(today.year)).days <= 2 else ""
