@@ -32,12 +32,21 @@ class Season:
     words = ""                             # for the alt text
     day, dark, hero = {}, {}, {}           # colours that replace the ordinary ones
     wait = 0                               # seconds that pass in the morning before the first tab is pulled
+    evening = 0                            # seconds that pass after the last one, before it gets dark
     longer = 0                             # seconds that its night outlasts an ordinary one
+    linger = 0                             # seconds of these that pass before the first tab is pulled in the night
     visitor = True                         # whether something comes down at night to look at the busiest day: True for the usual one, or the picture of another
     kitten = {}                            # other colours for the kitten, or None if it is somewhere else
     flags, emblems = (), {}                # colours of the flags with the name, and the pictures that can stand on them
+    flown = "dn"                           # on which pages the busiest day flies a flag: by day, by night
     clear = H                              # the sign on the busiest day is kept above this line
+    lower = 0                              # how much lower than usual the months are printed, which leaves room in front of the city
+    off = False                            # whether the tabs turn the lights off, which are all on when it gets dark
+    drawn = False                          # whether the city is a drawing, with a line around every sheet
+    lamps = "#ffd98a"                      # the colour of the windows that the tabs light, or None if the season lights them itself
     wet = "dn"                             # when it may rain in the book as it does in Hanoi: by day, by night, or not if something else falls already
+    bolts = "dn"                           # the same for lightning
+    tint = {}                              # {page: (colour of the clouds there, of their edges, and of mist)}, if the page is not a sky
 
     def tree(self, x, y, week, luck):
         """A day off, which is a tree standing on (x, y), as {pixel: kind}; it blossoms if the season has a colour for that."""
@@ -185,3 +194,24 @@ def kind(loop, name, zero, steps, gone):
 def light(name, hue, a):
     """The light around something that shines in this colour."""
     return f'<radialGradient id="{name}"><stop offset="0" stop-color="{mix(hue, "#ffffff", .35)}" stop-opacity="{a}"/><stop offset=".35" stop-color="{hue}" stop-opacity="{a * .42:.2f}"/><stop offset="1" stop-color="{hue}" stop-opacity="0"/></radialGradient>'
+
+
+def flip(one, other, secs):
+    """Two pictures that take turns."""
+    return f'<g class="f1" style="animation-duration:{secs}s">{one}</g><g class="f2" style="animation-duration:{secs}s;animation-delay:-{secs / 2:g}s">{other}</g>'
+
+
+def printed(b, more=0):
+    """The edges (left, top, right, low) of what is printed about the busiest day, and `more` around it."""
+    (x1, y1, x2, _), k = b.keep_off, b.shape.size
+    return x1 - more, y1 - more, x2 + more, y1 + 4 + math.ceil(10 * k) + math.ceil(7 * k) + 2 + more
+
+
+def plate(b, day, dark, more=0):
+    """Something behind the numbers of the busiest day, so that they can be read whatever goes by there: `day` and `dark` draw it for (left, top, right, low), which is `more` pixels wider than it has to be."""
+    if not b.keep_off:
+        return ""
+    out = ""
+    for a, z, art in ((1.7, b.when.dusk, day), (b.when.nightfall + 1.9, b.dawn, dark)):
+        out += b.tl.add([(0, "opacity:0", "linear"), (a, "opacity:0", "linear"), (a + .25, "opacity:1", "linear"), (z - .25, "opacity:1", "linear"), (z, "opacity:0", "linear")], art(*printed(b, more)), f' opacity="{int(a < 3)}"')
+    return out

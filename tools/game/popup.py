@@ -83,24 +83,28 @@ def houses(days, mood, shape=WIDE):
     return blocks, panes, weeks, peak
 
 
-def sheet(pix):
-    """A piece of cut paper: its shadow on the sheet behind, the bright cut edge, the paper itself and its windows."""
+def sheet(pix, drawn=False):
+    """A piece of cut paper: its shadow on the sheet behind, the bright cut edge, the paper itself and its windows. If it is `drawn` there is no shadow, and a line that is not quite steady goes up and down its sides as well."""
     solid, glass = set(pix), {c for c, kind in pix.items() if kind == "w"}
     cast = {(x + a, y + 1) for x, y in solid for a in (1, 2)}
     rim = {(x, y - 1) for x, y in solid} - solid
+    rim |= {(x, y + 1) for x, y in rim}
+    if drawn:
+        sides = {(x + a, y) for x, y in solid for a in (-1, 1)} - solid
+        rim = {(x, y) for x, y in rim | sides if (x * 7 + y * 13) % 29} | {(x + a, y) for x, y in sides for a in (-1, 1)} & solid
     paper = big_first({c: "b" if kind == "w" else kind for c, kind in pix.items()})
-    return (f'<path class="c" d="{area(cast)}"/><path class="e" d="{area(rim | {(x, y + 1) for x, y in rim})}"/>{draw(paper, "class")}'
+    return ((f'<path class="c" d="{area(cast)}"/>' if not drawn else "") + f'<path class="e" d="{area(rim)}"/>{draw(paper, "class")}'
             + (f'<path class="w" d="{area(glass)}"/>' if glass else ""))
 
 
-def skyline(blocks, name, roofs):
+def skyline(blocks, name, roofs, drawn=False):
     """Seven sheets from back to front with a little mist between them. The night reuses the shapes of the day; `roofs` holds what lies on some blocks."""
     out = ""
     for row in range(7):
         parts = ""
         for part in range(13):
             if (row, part) in blocks:
-                body = f'<g id="h{row}-{part}">{sheet(blocks[row, part])}</g>' if name == "d" else f'<use href="#h{row}-{part}"/>'
+                body = f'<g id="h{row}-{part}">{sheet(blocks[row, part], drawn)}</g>' if name == "d" else f'<use href="#h{row}-{part}"/>'
                 anim = f"{name}{part if name == 'd' else ''}"
                 parts += f'<g class="pop" style="transform-origin:0 {base(row)}px;animation-name:{anim};animation-delay:{LEAD + part * .07 + row * .045:.3f}s">{body}{roofs.get((row, part), "")}</g>'
         out += (f'<ellipse class="t {name}m" cx="{CX}" cy="{base(row) - 8 if name == "d" else base(row) - 2}" rx="{176 + row * 4}" ry="{15 if name == "d" else 22}" fill="url(#{name}mist)"/>' if row else "") + f'<g class="{name}{row}">{parts}</g>'
@@ -121,7 +125,8 @@ def inks(day_, dark):
 def clock(mood):
     """When things happen in this season, in seconds since the loop began."""
     hops, dusk, nightfall, lights, dawn = (t + mood.wait for t in (HOPS, DUSK, NIGHTFALL, LIGHTS, DAWN))
-    dawn += mood.longer
+    lights, dawn = lights + mood.linger, dawn + mood.longer
+    dusk, nightfall, lights, dawn = (t + mood.evening for t in (dusk, nightfall, lights, dawn))
     return types.SimpleNamespace(hops=hops, dusk=dusk, nightfall=nightfall, lights=lights, dawn=dawn, loop=dawn + LOOP - DAWN)
 
 
@@ -144,16 +149,16 @@ def unseen(css):
 
 
 # ─────────────────────────────── the pages ────────────────────────────
-def flat(shape, pal, days, weeks, s, year, active, under=""):
-    """The page that lies down: the ground under the city, and a margin with the numbers, which are printed over whatever is `under` them."""
+def flat(shape, pal, days, weeks, s, year, active, under="", lower=0):
+    """The page that lies down: the ground under the city, and a margin with the numbers, which are printed over whatever is `under` them, the months `lower` than usual."""
     return (shape.quad(HINGE, shape.edge, pal["page"]) + shape.quad(HINGE, 302, pal["lawn"]) + f'<path fill="url(#fold)" d="M{L} {HINGE}H{R}l2 8H{L - 2}z"/>' + under
-            + "".join(fine(name, x, 304, pal["soft"], shape.date) for name, x in shape.months(days, weeks)) + shape.numbers(s, year, active, pal))
+            + "".join(fine(name, x, 304 + lower, pal["soft"], shape.date) for name, x in shape.months(days, weeks)) + shape.numbers(s, year, active, pal))
 
 
 def upright(shape, pal, name, dress, air):
     """The page that stands up: the sky, whatever hangs in it, and perhaps the quote. `air` is today's weather."""
-    out = f'<rect x="{L}" y="{TOP}" width="{R - L}" height="{HINGE - TOP}" fill="url(#{name}sky)"/>'
-    if name == "n":
+    out = f'<rect x="{L}" y="{TOP}" width="{R - L}" height="{HINGE - TOP}" fill="url(#{name}sky)"/>' + dress.get("far", "")
+    if name == "n" and "far" not in dress:
         rnd, dots = _rng("holes"), []
         while len(dots) < 46:
             x, y = L + 4 + int(next(rnd) * (R - L - 8)), TOP + 4 + int(next(rnd) * 110)
@@ -196,12 +201,12 @@ def cover(shape, days):
             + title("THE COMMIT CITY", y1, big) + title(f"{first:%b %Y} - {last:%b %Y}", y2, small))
 
 
-def best_day(shape, days, peak, pal, blocks, roof):
-    """A flag on the busiest day, with its number beside it; the pole reaches down to the `roof`."""
+def best_day(shape, days, peak, pal, blocks, roof, flown=True):
+    """A flag on the busiest day, with its number beside it; the pole reaches down to the `roof`. If it is not `flown`, there is only the number."""
     (px, py, _), k = peak, shape.size
     top, date, _, x, low = shape.label(days, peak, blocks)
     cloth = "".join(f'<path class="{c}" fill="{pal["hot"]}" d="{d}"/>' for c, d in (("f1", f"M{px + 1} {py - 9}h3v1h3v3h-3v-1h-3z"), ("f2", f"M{px + 1} {py - 8}h3v-1h3v3h-3v1h-3z")))
-    return f'<path fill="{pal["ink"]}" d="M{px} {py - 10}h1v{roof - py + 10}h-1z"/>{cloth}' + fine(f"+{top[1]}", x, low - math.ceil(10 * k), pal["hot"], k) + fine(date, x, low, pal["ink"], k)
+    return (f'<path fill="{pal["ink"]}" d="M{px} {py - 10}h1v{roof - py + 10}h-1z"/>{cloth}' if flown else "") + fine(f"+{top[1]}", x, low - math.ceil(10 * k), pal["hot"], k) + fine(date, x, low, pal["ink"], k)
 
 
 def build_popup(cal, s, season="", shape=WIDE, today=None):
@@ -225,7 +230,7 @@ def build_popup(cal, s, season="", shape=WIDE, today=None):
     for k, cells in enumerate(panes):
         for c in cells:
             luck = next(rnd)
-            if luck < .56:
+            if luck < (.9 if mood.off else .56):
                 lights[0 if luck < .06 else k + 1].append(c)
 
     # what the season wants to know, and what it makes of it
@@ -238,34 +243,39 @@ def build_popup(cal, s, season="", shape=WIDE, today=None):
         street=[sum(w) / len(w) for w in ([shape.spot(week, 0, weeks) + 3 for week in range(weeks) if min(12, week * 13 // weeks) == k] for k in range(13))],
         keep_off=peak and (min(x, sign[0]) - 3, min(low, sign[1]) - 4 - math.ceil(10 * shape.size), max(x + wide, sign[0]) + 4, 400))
     more = mood.dress(b)
-    air = weather.layers(today, b, mood.wet)
+    air = weather.layers(today, b, mood)
 
     floor = more.get("floor", {})
     # the day page falls over, its back is the ground of the night, and at dawn it is turned back again
     day_sky = turn(upright(shape, sunny, "d", more.get("day", {}), air) + f'<path fill="#fff8e6" d="M{L} {TOP}H{R}v1H{L}z"/>', f"M{L} {TOP}H{R}V{HINGE}H{L}z", [(0, 1, "linear"), (dusk + 1.3, 1, "ease-in"), (dusk + 1.75, 0, "linear"), (dawn + 1.7, 0, "ease-out"), (dawn + 2.1, 1, "linear")])
-    night_ground = turn(flat(shape, starry, days, weeks, s, year, active, floor.get("night", "")), f"M{L} {HINGE}H{R}L{R + shape.out} {shape.edge}H{L - shape.out}z", [(0, 0, "linear"), (dusk + 1.75, 0, "ease-out"), (dusk + 2.1, 1, "linear"), (dawn + 1.3, 1, "ease-in"), (dawn + 1.7, 0, "linear")]).replace('class="t ', 'class="late t ')
+    night_ground = turn(flat(shape, starry, days, weeks, s, year, active, floor.get("night", ""), mood.lower), f"M{L} {HINGE}H{R}L{R + shape.out} {shape.edge}H{L - shape.out}z", [(0, 0, "linear"), (dusk + 1.75, 0, "ease-out"), (dusk + 2.1, 1, "linear"), (dawn + 1.3, 1, "ease-in"), (dawn + 1.7, 0, "linear")]).replace('class="t ', 'class="late t ')
 
     # pulling a tab makes its four weeks hop by day and lights them by night
     tabs = ""
-    glow = during(nightfall + 1.5, dawn, f'<path fill="#ffd98a" d="{area(lights[0])}"/>') if lights[0] else ""
+    glow = during(nightfall + 1.5, full + .3 if mood.off else dawn, f'<path fill="{mood.lamps}" d="{area(lights[0])}"/>') if lights[0] and mood.lamps else ""
     for k in range(13):
         way, away = shape.pull(k)
         a, b, c = hops + k * HOP, when.lights + k * LIT, full + k * .05
         beats = [(0, 0, "linear"), (a, 0, "ease-out"), (a + .2, 1, "linear"), (a + .5, 1, "ease-in-out"), (a + .9, 0, "linear"), (b, 0, "ease-out"), (b + .2, 1, "linear"), (b + .8, 1, "ease-in-out"), (b + 1.25, 0, "linear"),
                  (c, 0, "ease-out"), (c + .3, 1, "linear"), (dawn - .4, 1, "ease-in-out"), (dawn, 0, "linear")]
+        shine = (b, 0, "ease-out"), (b + .3, 1, "linear"), (dawn - .35, 1, "linear"), (dawn, 0, "linear")
+        if mood.off:                                                   # they are all out from the beginning, and pushed back in one by one
+            early = nightfall + 1.5 + k * .04
+            beats[5:] = [(early, 0, "ease-out"), (early + .3, 1, "linear"), (b, 1, "ease-in"), (b + .25, 0, "linear")]
+            shine = (nightfall + 1.5, 0, "ease-out"), (nightfall + 1.9, 1, "linear"), (b + .1, 1, "ease-in"), (b + .5, 0, "linear")
         on = tl.add([(t, f"opacity:{v}", e) for t, v, e in beats], shape.tab(k, "on")).replace('class="t ', 'class="on t ')
         dark = tl.add([(0, "opacity:0", "linear"), (dusk + 1.2, "opacity:0", "ease-in-out"), (dusk + 2.6, "opacity:.55", "linear"), (dawn + .9, "opacity:.55", "ease-in-out"), (dawn + 2.1, "opacity:0", "linear")], shape.tab(k, "dark"), ' opacity="0"')
         pull = tl.add([(t, f"transform:translate{way}({v * away}px)", e) for t, v, e in beats], shape.tab(k, "idle") + dark + on)
         tabs += f'<g class="tab" style="--x:{-away * 14}px;animation-delay:{1.75 + k * .045:.3f}s">{pull}</g>'
-        if lights[k + 1]:
-            glow += tl.add([(0, "opacity:0", "linear"), (b, "opacity:0", "ease-out"), (b + .3, "opacity:1", "linear"), (dawn - .35, "opacity:1", "linear"), (dawn, "opacity:0", "linear")],
-                           f'<path fill="#ffd98a" d="{area(lights[k + 1])}"/>', ' opacity="0"')
+        if lights[k + 1] and mood.lamps:
+            glow += tl.add([(0, "opacity:0", "linear")] + [(t, f"opacity:{v}", e) for t, v, e in shine],
+                           f'<path fill="{mood.lamps}" d="{area(lights[k + 1])}"/>', ' opacity="0"')
 
     # the busiest day flies a flag, and at night something comes down on a thread to look at it
     flags = visitor = ""
     if peak:
         px, py, part = peak
-        flags = during(1.7, dusk, best_day(shape, days, sign, sunny, blocks, py), .25, 1) + during(nightfall + 1.9, dawn, best_day(shape, days, sign, starry, blocks, py), .25)
+        flags = during(1.7, dusk, best_day(shape, days, sign, sunny, blocks, py, "d" in mood.flown), .25, 1) + during(nightfall + 1.9, dawn, best_day(shape, days, sign, starry, blocks, py, "n" in mood.flown), .25)
     if peak and mood.visitor:
         there, gap = when.lights + part * LIT, 20
         up, down = move(px - 7, shape.top - 40), move(px - 7, py - 36)
@@ -286,7 +296,7 @@ def build_popup(cal, s, season="", shape=WIDE, today=None):
     grain = "".join(f'<path fill="#3b2018" opacity=".13" d="M{x} {y}h{w}v1h-{w}z"/>' for x, y, w in shape.grain)
     desk = (f'<path d="{room(225)}" fill="url(#wall)"/><rect{from_} y="224" width="{right - left}" height="{low - 222}" fill="url(#desk)"/><rect{from_} y="224" width="{right - left}" height="1" fill="#c08a5c"/>{grain}'
             f'<path d="{room(low)}" fill="url(#lamp)"/>' + tl.add([(0, "opacity:0", "linear"), (dusk + 1.2, "opacity:0", "ease-in-out"), (dusk + 2.6, "opacity:1", "linear"), (dawn + .9, "opacity:1", "ease-in-out"), (dawn + 2.1, "opacity:0", "linear")],
-                                                                  f'<path d="{room(low)}" fill="url(#dim)"/>', ' opacity="0"') + f'<ellipse cx="{CX}" cy="{edge + 7}" rx="{(right - left) // 2 - 4}" ry="15" fill="#1d0f12" opacity=".32"/>' + shape.motto(tl, dusk, dawn))
+                                                                  f'<path d="{room(low)}" fill="url(#dim)"/>', ' opacity="0"') + f'<ellipse cx="{CX}" cy="{edge + 7}" rx="{(right - left) // 2 - 4}" ry="15" fill="#1d0f12" opacity=".32"/>' + more.get("wall", "") + shape.motto(tl, dusk, dawn))
     back = (f'<rect x="{L - 5}" y="{TOP - 5}" width="{R - L + 10}" height="{HINGE - TOP + 5}" fill="{RED}"/><rect x="{L - 5}" y="{TOP - 5}" width="{R - L + 10}" height="1" fill="#d0705f"/>'
             f'<rect x="{L - 2}" y="{TOP - 2}" width="{R - L + 4}" height="{HINGE - TOP + 2}" fill="{SHADE}"/>')
     block = quad(HINGE, edge + 11, RED, 4) + quad(edge, edge + 8, SHADE) + "".join(quad(edge + k, edge + k + 1, "#b9a27c") for k in (2, 4, 6))
@@ -294,11 +304,11 @@ def build_popup(cal, s, season="", shape=WIDE, today=None):
     tails = "".join(ribbon(round(left + (i + .5) * each, 1) if left else i * 96 + 48, shape.tails, low + 2, cloth(color), shape.ribbon) for i, (_, _, color, _) in enumerate(CONTACTS))
     place = lambda where, body: body if where == (0, 0, 1) else f'<g transform="translate({where[0]:g} {where[1]:g}) scale({where[2]:g})">{body}</g>'
     roofs = more.get("roofs", {})
-    city = skyline(blocks, "d", roofs.get("d", {})) + more.get("beat", str)(skyline(blocks, "n", roofs.get("n", {})) + glow + more.get("lit", ""))
+    city = skyline(blocks, "d", roofs.get("d", {}), mood.drawn) + more.get("beat", str)(skyline(blocks, "n", roofs.get("n", {})) + glow + more.get("lit", ""))
     whole = more.get("book", str)                                      # what the season does to the book as a whole, and to whatever is fastened to it
     crew = place(shape.crew, f'<g class="crew"><g class="nod">{cheer}</g></g>')
-    scene = (desk + air.window + tails + ("" if shape.fastened else tabs) + whole((tabs if shape.fastened else "") + f'<g class="stand">{back}<g class="t under" opacity="0">{upright(shape, starry, "n", more.get("night", {}), air)}</g>{day_sky}</g>' + block + flat(shape, sunny, days, weeks, s, year, active, floor.get("day", "")) + night_ground
-             + more.get("ground", "") + air.behind + city + air.front + flags + visitor + (f'<g clip-path="url(#page)">{more["air"]}</g>' if "air" in more else "") + f'<g class="cover">{cover(shape, days)}</g>' + (crew if shape.fastened else "")) + ("" if shape.fastened else crew) + place(shape.flags, bunting(turned, more.get("gone")) + more.get("rope", "")))
+    scene = (desk + air.window + more.get("behind", "") + tails + ("" if shape.fastened else tabs) + whole((tabs if shape.fastened else "") + f'<g class="stand">{back}<g class="t under" opacity="0">{upright(shape, starry, "n", more.get("night", {}), air)}</g>{day_sky}</g>' + block + flat(shape, sunny, days, weeks, s, year, active, floor.get("day", ""), mood.lower) + night_ground
+             + more.get("ground", "") + air.behind + city + more.get("near", "") + air.front + more.get("sign", "") + flags + visitor + (f'<g clip-path="url(#page)">{more["air"]}</g>' if "air" in more else "") + f'<g class="cover">{cover(shape, days)}</g>' + (crew if shape.fastened else "")) + ("" if shape.fastened else crew) + place(shape.flags, bunting(turned, more.get("gone")) + more.get("rope", "")))
 
     grad = lambda i, *stops: f'<linearGradient id="{i}" x1="0" y1="0" x2="0" y2="1">' + "".join(f'<stop offset="{o}" stop-color="{c}"' + (f' stop-opacity="{a[0]}"' if a else "") + "/>" for o, c, *a in stops) + "</linearGradient>"
     glow_ = lambda i, c, a, more="": f'<radialGradient id="{i}"{more}><stop offset="0" stop-color="{c}" stop-opacity="{a}"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient>'
@@ -311,7 +321,8 @@ def build_popup(cal, s, season="", shape=WIDE, today=None):
     css = (f".t{{animation-duration:{loop}s;animation-iteration-count:infinite;animation-timing-function:linear;animation-fill-mode:both;animation-delay:{LEAD}s}}"
            f".pop{{animation-duration:{loop}s;animation-iteration-count:infinite;animation-timing-function:linear;animation-fill-mode:both}}" + springs(when) + inks(sunny, starry)
            + f".dm{{animation-name:dm}}@keyframes dm{{0%,{pct(1.2)}{{opacity:0}}{pct(2.2)},{pct(dusk - .3)}{{opacity:1}}{pct(dusk)},100%{{opacity:0}}}}"
-           + f".nm{{opacity:0;animation-name:nm}}@keyframes nm{{0%,{pct(nightfall + 1.3)}{{opacity:0}}{pct(when.lights)}{{opacity:.3}}{pct(when.lights + 13 * LIT + .6)},{pct(dawn - .4)}{{opacity:1}}{pct(dawn)},100%{{opacity:0}}}}"
+           + (f".nm{{opacity:0;animation-name:nm}}@keyframes nm{{0%,{pct(nightfall + 1.3)}{{opacity:0}}{pct(nightfall + 2)},{pct(when.lights)}{{opacity:1}}{pct(when.lights + 13 * LIT)},100%{{opacity:0}}}}" if mood.off else
+              f".nm{{opacity:0;animation-name:nm}}@keyframes nm{{0%,{pct(nightfall + 1.3)}{{opacity:0}}{pct(when.lights)}{{opacity:.3}}{pct(when.lights + 13 * LIT + .6)},{pct(dawn - .4)}{{opacity:1}}{pct(dawn)},100%{{opacity:0}}}}")
            + f".under{{animation-name:under}}@keyframes under{{0%,{pct(dusk + 1.2)}{{opacity:0}}{pct(dusk + 1.22)},{pct(dawn + 2.14)}{{opacity:1}}{pct(dawn + 2.16)},100%{{opacity:0}}}}"      # nothing of the night beside the page of the day
            + swing("darc", 0, dusk + 1.76, 32) + swing("narc", dusk, dawn + 2.12, 30)
            # the opening: the cover lifts to the fold, the far page rises from there, the tabs slide out

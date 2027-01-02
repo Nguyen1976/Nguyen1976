@@ -112,8 +112,8 @@ def window(weather, shape, tl, when):
 
 
 # ─────────────────────────────── in the book ──────────────────────────
-def bank(name, sheets):
-    """Clouds of paper along the upper edge of the page, behind everything that hangs there."""
+def bank(name, sheets, edge):
+    """Clouds of paper along the upper edge of the page, behind everything that hangs there. `edge` is the colour that their lower edges go towards."""
     out, rnd = "", _rng("bank")
     for i, color in enumerate(sheets):
         low, x, cells = (103, 88)[i], L - 16, set()
@@ -125,7 +125,7 @@ def bank(name, sheets):
         rim = {(a, b) for a, b in cells if (a, b + 2) not in cells}
         night = name == "n"
         out += (f'<g class="overcast{i}"><path fill="{"#0a0f24" if night else "#31566b"}" opacity=".13" d="{area({(a, b + 3) for a, b in rim} - cells)}"/><path fill="{color}" d="{area(cells - rim)}"/>'
-                f'<path fill="{mix(color, "#6a72a0" if night else "#55788e", .22)}" d="{area(rim)}"/></g>')
+                f'<path fill="{mix(color, edge, .22)}" d="{area(rim)}"/></g>')
     return f'<g clip-path="url(#above)">{out}</g>' if out else ""
 
 
@@ -138,9 +138,9 @@ def rain(name, n, size, secs, faint):
     return f'<path class="shower" style="--x:{-aside}px;--y:{tall}px;animation-duration:{secs}s" opacity="{faint}" d="{d}"/>'
 
 
-def storm(tl, when, full, sign):
+def storm(tl, when, full, sign, strikes):
     """Lightning behind the city: when it strikes, the whole sky is bright for a moment."""
-    hits = [when.hops + 2.3 + 4.9 * k for k in range(9) if when.hops + 3 + 4.9 * k < when.dusk] + [when.lights + 1.2 + 5.3 * k for k in range(9) if when.lights + 2 + 5.3 * k < min(when.dawn, full + 4)]
+    hits = [when.hops + 2.3 + 4.9 * k for k in range(9) if "d" in strikes and when.hops + 3 + 4.9 * k < when.dusk] + [when.lights + 1.2 + 5.3 * k for k in range(9) if "n" in strikes and when.lights + 2 + 5.3 * k < min(when.dawn, full + 4)]
     x1, _, x2, _ = sign or (0, 0, 0, 0)
     rnd, places = _rng("bolt"), [x for x in (118, 352, 226, 160, 300, 392) if not x1 - 16 < x < x2 + 16]
     sheet = [(0, "opacity:0", "linear")]
@@ -160,8 +160,8 @@ def storm(tl, when, full, sign):
     return out
 
 
-def layers(weather, b, falls):
-    """Everything the weather adds to the picture, by the place where it goes. `falls` says at which times it may rain: "d" and "n"."""
+def layers(weather, b, mood):
+    """Everything the weather adds to the picture, by the place where it goes. The season, `mood`, says when there may be rain and lightning, and what the clouds are made of."""
     out = types.SimpleNamespace(window="", bank={"d": "", "n": ""}, veil={"d": "", "n": ""}, behind="", front="", defs="", css="")
     if not weather:
         return out
@@ -172,11 +172,13 @@ def layers(weather, b, falls):
     out.css = (".shower{animation:shower linear infinite}@keyframes shower{to{transform:translate(var(--x),var(--y))}}"
                ".aloft0,.aloft1,.aloft2{animation:aloft 9s ease-in-out infinite alternate}.aloft1{animation-duration:13s;animation-direction:alternate-reverse}.aloft2{animation-duration:11s}@keyframes aloft{from{transform:translateX(-3px)}to{transform:translateX(3px)}}"
                ".overcast0,.overcast1{animation:overcast 17s ease-in-out infinite alternate}.overcast1{animation-duration:23s;animation-direction:alternate-reverse}@keyframes overcast{from{transform:translateX(-9px)}to{transform:translateX(9px)}}")
+    tinted = lambda name, color: mix(color, mood.tint[name][0], .8) if name in mood.tint else color
+    other = lambda name, k, usual: mood.tint[name][k] if name in mood.tint else usual
     for name, pal in (("d", DAY), ("n", DARK)):
         _, sheets, veil = pal[sky]
-        out.bank[name] = bank(name, sheets)
+        out.bank[name] = bank(name, [tinted(name, color) for color in sheets], other(name, 1, "#55788e" if name == "d" else "#6a72a0"))
         if veil:
-            out.defs += f'<linearGradient id="{name}veil" gradientUnits="userSpaceOnUse" x1="0" y1="{CLOUDS - 8}" x2="0" y2="{CLOUDS + 26}"><stop offset="0" stop-color="{veil[0]}" stop-opacity="0"/><stop offset="1" stop-color="{veil[0]}" stop-opacity="{veil[1]}"/></linearGradient>'
+            out.defs += f'<linearGradient id="{name}veil" gradientUnits="userSpaceOnUse" x1="0" y1="{CLOUDS - 8}" x2="0" y2="{CLOUDS + 26}"><stop offset="0" stop-color="{tinted(name, veil[0])}" stop-opacity="0"/><stop offset="1" stop-color="{tinted(name, veil[0])}" stop-opacity="{veil[1]}"/></linearGradient>'
             out.veil[name] = f'<path fill="url(#{name}veil)" d="M{L} {CLOUDS - 8}H{R}V{HINGE}H{L}z"/>'
     # between the page that stands up and the sign on the busiest day: whatever falls or creeps there, as long as the page is not turning
     spans = {"d": (1, when.dusk - .1), "n": (when.nightfall + .2, when.dawn + .1)}
@@ -184,11 +186,11 @@ def layers(weather, b, falls):
     body = ""
     if sky in FALLS:
         for name, color in (("d", "#6f9ab6"), ("n", "#b9d2f2")):
-            if name in falls:
+            if name in mood.wet:
                 body += shown(name, f'<g fill="{color}">{"".join(rain(*sheet) for sheet in FALLS[sky])}</g>')
     elif sky == "fog":
         for name, color in (("d", "#fbfaf2"), ("n", "#a3aed0")):
-            out.defs += light(f"{name}haze", color, .85 if name == "d" else .6)
+            out.defs += light(f"{name}haze", other(name, 2, color), .85 if name == "d" else .6)
             body += shown(name, "".join(f'<ellipse class="mist{i % 2}" cx="{CX + (-46, 52, -30, 38, 0)[i]}" cy="{y}" rx="{rx}" ry="{ry}" fill="url(#{name}haze)"/>' for i, (y, rx, ry) in enumerate(((172, 150, 20), (204, 190, 19), (236, 170, 18), (264, 210, 17), (290, 190, 13)))))
         out.css += ".mist0,.mist1{animation:mist 21s ease-in-out infinite alternate}.mist1{animation-duration:27s;animation-direction:alternate-reverse}@keyframes mist{from{transform:translateX(-44px)}to{transform:translateX(44px)}}"
     elif sky == "clouds":
@@ -198,6 +200,6 @@ def layers(weather, b, falls):
     if body:
         out.front = f'<g clip-path="url(#wet)">{body}</g>'
     if sky == "thunder":
-        out.behind = storm(tl, when, b.full, b.keep_off)
+        out.behind = storm(tl, when, b.full, b.keep_off, mood.bolts)
         out.css += ".bolt{animation:bolt 5.3s linear 2.2s infinite}@keyframes bolt{0%,3%{opacity:1}3.1%,4.5%{opacity:0}4.6%,7%{opacity:1}7.1%,100%{opacity:0}}"
     return out
