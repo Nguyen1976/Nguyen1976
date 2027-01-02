@@ -1,4 +1,4 @@
-"""Which season the pop-up book is in. Tết and Trung thu, the Mid-Autumn Festival, follow the moon; Christmas has a date of its own, and summer has three months."""
+"""Which season the pop-up book is in. Tết and Trung thu, the Mid-Autumn Festival, follow the moon; Christmas has a date of its own, summer has three months, and winter lasts from December until Tết."""
 import datetime
 import math
 import pathlib
@@ -10,9 +10,10 @@ from game.midautumn import MidAutumn  # noqa: E402
 from game.noel import Noel  # noqa: E402
 from game.summer import Summer  # noqa: E402
 from game.tet import Tet  # noqa: E402
+from game.winter import Winter  # noqa: E402
 
 HANOI = datetime.timedelta(hours=7)
-DRESS = {"": Season(), "tet": Tet(), "summer": Summer(), "midautumn": MidAutumn(), "noel": Noel()}
+DRESS = {"": Season(), "tet": Tet(), "summer": Summer(), "midautumn": MidAutumn(), "noel": Noel(), "winter": Winter()}
 
 
 def new_moon(k):
@@ -48,7 +49,10 @@ def mid_autumn(year):
 
 def season(today):
     """It is Tết from the day the Kitchen Gods leave, a week before, to the tenth of the first month; lanterns are out from ten days before the full moon to two days after, and in some years that cuts the summer short,
-    which is June, July and August; Christmas is from 12 to 26 December."""
-    if today.month == 12 and 12 <= today.day <= 26:
-        return "noel"
-    return "tet" if -7 <= (today - tet(today.year)).days <= 9 else "midautumn" if -10 <= (today - mid_autumn(today.year)).days <= 2 else "summer" if 6 <= today.month <= 8 else ""
+    which is June, July and August; winter is from December until Tết, with Christmas in between, from 12 to 26 December."""
+    if today.month == 12:
+        return "noel" if 12 <= today.day <= 26 else "winter"
+    since = (today - tet(today.year)).days
+    if since <= 9:
+        return "tet" if since >= -7 else "winter"
+    return "midautumn" if -10 <= (today - mid_autumn(today.year)).days <= 2 else "summer" if 6 <= today.month <= 8 else ""
